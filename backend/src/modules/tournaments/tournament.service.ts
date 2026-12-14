@@ -79,7 +79,7 @@ export class TournamentService {
          count(p.id) FILTER (WHERE p.status IN ('registered','checked_in'))::int AS registered_players
        FROM chess_tournaments t JOIN app_users u ON u.id=t.created_by
        LEFT JOIN chess_tournament_players p ON p.tournament_id=t.id
-       ${admin ? "" : "WHERE t.status IN ('registration_open','registration_closed','in_progress','completed')"}
+       ${admin ? "" : "WHERE t.visibility='global' AND t.status IN ('registration_open','registration_closed','in_progress','completed')"}
        GROUP BY t.id,u.username_normalized ORDER BY t.starts_at ASC LIMIT 200`,
     );
     return result.rows;
@@ -91,7 +91,7 @@ export class TournamentService {
          count(p.id) FILTER (WHERE p.status IN ('registered','checked_in'))::int AS registered_players
        FROM chess_tournaments t JOIN app_users u ON u.id=t.created_by
        LEFT JOIN chess_tournament_players p ON p.tournament_id=t.id
-       WHERE t.id=$1 ${admin ? "" : "AND t.status <> 'draft' AND t.status <> 'cancelled'"}
+       WHERE t.id=$1 ${admin ? "" : "AND t.visibility='global' AND t.status <> 'draft' AND t.status <> 'cancelled'"}
        GROUP BY t.id,u.username_normalized`,[tournamentId],
     );
     if (!result.rows[0]) throw new TournamentError("TOURNAMENT_NOT_FOUND","Tournament was not found.");
