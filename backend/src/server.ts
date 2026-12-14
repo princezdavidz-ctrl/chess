@@ -98,7 +98,7 @@ const server = createServer(async (request, response) => {
         const body = await readJson(request);
         return send(response, 200, await marketplace.issueDevelopmentCredits(user.id, String(body.currencyCode ?? ""), body.amountMinor));
       }
-      const walletMatch = url.pathname.match(/^\\/wallet\\/([A-Z]{3})$/i);
+      const walletMatch = url.pathname.match(/^\/wallet\/([A-Z]{3})$/i);
       if (walletMatch && request.method === "GET") {
         return send(response, 200, await marketplace.getWallet(user.id, walletMatch[1]));
       }
@@ -113,7 +113,7 @@ const server = createServer(async (request, response) => {
           expiresInMinutes: body.expiresInMinutes,
         }));
       }
-      const challengeMatch = url.pathname.match(/^\\/challenges\\/([a-f0-9-]+)(?:\\/(accept|cancel))?$/i);
+      const challengeMatch = url.pathname.match(/^\/challenges\/([a-f0-9-]+)(?:\/(accept|cancel))?$/i);
       if (challengeMatch && request.method === "POST") {
         const challengeId = challengeMatch[1];
         if (challengeMatch[2] === "accept") return send(response, 200, await marketplace.acceptChallenge(user.id, challengeId));
