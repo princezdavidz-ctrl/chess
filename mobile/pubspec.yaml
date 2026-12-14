@@ -12,6 +12,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   chess_interface: ^1.2.1
   provider: ^6.1.2
+  socket_io_client: ^3.1.2
 
 dev_dependencies:
   flutter_test:
