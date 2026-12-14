@@ -197,11 +197,14 @@ export class TournamentService {
     if (!tournament.rows[0]) throw new TournamentError("TOURNAMENT_NOT_FOUND","Tournament was not found.");
     const totals = await this.pool.query(
       `SELECT
-        COALESCE(SUM(gross_amount_minor) FILTER (WHERE event_type='entry_payment'),0)::bigint AS gross_entries,
-        COALESCE(SUM(platform_fee_minor) FILTER (WHERE event_type='entry_payment'),0)::bigint AS entry_fee_total,
-        COALESCE(SUM(net_amount_minor) FILTER (WHERE event_type='entry_payment'),0)::bigint AS net_entry_proceeds,
-        COALESCE(SUM(platform_fee_minor) FILTER (WHERE event_type='platform_fee_allocation'),0)::bigint AS platform_fee_allocated,
-        COUNT(*) FILTER (WHERE event_type='entry_payment')::int AS paid_entries,
+        (COALESCE(SUM(gross_amount_minor) FILTER (WHERE event_type='entry_payment'),0)-
+         COALESCE(SUM(gross_amount_minor) FILTER (WHERE event_type='entry_refund'),0))::bigint AS gross_entries,
+        (COALESCE(SUM(net_amount_minor) FILTER (WHERE event_type='entry_payment'),0)-
+         COALESCE(SUM(net_amount_minor) FILTER (WHERE event_type='entry_refund'),0))::bigint AS net_entry_proceeds,
+        (COALESCE(SUM(platform_fee_minor) FILTER (WHERE event_type='platform_fee_allocation'),0)-
+         COALESCE(SUM(platform_fee_minor) FILTER (WHERE event_type='platform_fee_reversal'),0))::bigint AS platform_fee_allocated,
+        (COUNT(*) FILTER (WHERE event_type='entry_payment')-
+         COUNT(*) FILTER (WHERE event_type='entry_refund'))::int AS paid_entries,
         COUNT(*) FILTER (WHERE event_type='free_registration')::int AS free_entries
        FROM tournament_financial_ledger WHERE tournament_id=$1`,[tournamentId]);
     const t=tournament.rows[0],s=totals.rows[0];
@@ -299,14 +302,50 @@ export class TournamentService {
   }
 
   async withdraw(userId: string, tournamentId: string) {
-    const result = await this.pool.query(
-      `UPDATE chess_tournament_players p SET status='withdrawn'
-       FROM chess_tournaments t WHERE p.tournament_id=t.id AND p.tournament_id=$1 AND p.user_id=$2
-         AND p.status='registered' AND t.status IN ('registration_open','registration_closed')
-       RETURNING p.user_id`,[tournamentId,userId],
-    );
-    if (!result.rows[0]) throw new TournamentError("WITHDRAWAL_UNAVAILABLE","You cannot withdraw from this tournament now.");
-    return {success:true};
+    const client=await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const locked=await client.query(
+        `SELECT status,entry_mode,entry_fee_minor,currency_code,platform_fee_bps,platform_account_code
+         FROM chess_tournaments WHERE id=$1 FOR UPDATE`,[tournamentId]);
+      const t=locked.rows[0];
+      if(!t || !["registration_open","registration_closed"].includes(t.status))
+        throw new TournamentError("WITHDRAWAL_UNAVAILABLE","You cannot withdraw from this tournament now.");
+      const player=await client.query(
+        "SELECT status FROM chess_tournament_players WHERE tournament_id=$1 AND user_id=$2 FOR UPDATE",[tournamentId,userId]);
+      if(player.rows[0]?.status!=="registered")
+        throw new TournamentError("WITHDRAWAL_UNAVAILABLE","You cannot withdraw from this tournament now.");
+      let refund=0,fee=0;
+      if(t.entry_mode==="paid"){
+        refund=Number(t.entry_fee_minor);
+        fee=Math.floor(refund*Number(t.platform_fee_bps)/10000);
+        const wallet=await client.query(
+          "SELECT id FROM player_wallets WHERE user_id=$1 AND currency_code=$2 FOR UPDATE",[userId,t.currency_code]);
+        if(!wallet.rows[0]) throw new TournamentError("REFUND_WALLET_MISSING","The simulated entry wallet could not be found.");
+        await client.query("UPDATE player_wallets SET available_minor=available_minor+$2,updated_at=now() WHERE id=$1",[wallet.rows[0].id,refund]);
+        await client.query(
+          `INSERT INTO wallet_ledger_entries(wallet_id,entry_type,amount_minor,available_delta_minor,reserved_delta_minor,
+            reference_type,reference_id,idempotency_key,metadata)
+           VALUES($1,'tournament_refund',$2,$2,0,'tournament',$3,$4,'{"simulated":true,"cashValue":false}'::jsonb)`,
+          [wallet.rows[0].id,refund,tournamentId,"tournament-refund:"+tournamentId+":"+userId]);
+        await client.query(
+          `INSERT INTO tournament_financial_ledger(tournament_id,user_id,event_type,currency_code,gross_amount_minor,
+            platform_fee_minor,net_amount_minor,fee_bps,platform_account_code,idempotency_key,metadata)
+           VALUES($1,$2,'entry_refund',$3,$4,$5,$4,$6,$7,$8,'{"simulated":true,"cashRefunded":false}'::jsonb)`,
+          [tournamentId,userId,t.currency_code,refund,fee,Number(t.platform_fee_bps),t.platform_account_code,
+            "tournament-entry-refund:"+tournamentId+":"+userId]);
+        if(fee>0) await client.query(
+          `INSERT INTO tournament_financial_ledger(tournament_id,user_id,event_type,currency_code,gross_amount_minor,
+            platform_fee_minor,net_amount_minor,fee_bps,platform_account_code,idempotency_key,metadata)
+           VALUES($1,$2,'platform_fee_reversal',$3,$4,$4,0,$5,$6,$7,'{"simulated":true}'::jsonb)`,
+          [tournamentId,userId,t.currency_code,fee,Number(t.platform_fee_bps),t.platform_account_code,
+            "tournament-fee-reversal:"+tournamentId+":"+userId]);
+      }
+      await client.query("UPDATE chess_tournament_players SET status='withdrawn' WHERE tournament_id=$1 AND user_id=$2",[tournamentId,userId]);
+      await client.query("COMMIT");
+      return {success:true,refundedMinor:refund,currencyCode:String(t.currency_code).trim(),refundMode:"simulated_credits_only"};
+    }catch(error){await client.query("ROLLBACK");throw error;}
+    finally{client.release();}
   }
 
   private async audit(tournamentId: string, adminId: string, action: string, details: Record<string,unknown>) {
