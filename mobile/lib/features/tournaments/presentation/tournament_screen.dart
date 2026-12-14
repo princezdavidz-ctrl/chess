@@ -63,14 +63,15 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>{
   Map<String,dynamic>? _tournament;
   Map<String,dynamic> _registration={};
   List<Map<String,dynamic>> _rounds=[],_standings=[];
+  String _currentUserId='';
   @override
   void initState(){super.initState();_load();}
   Future<void> _load()async{
     setState(()=>_loading=true);
     try{
-      final values=await Future.wait<dynamic>([_api.tournament(widget.tournamentId),_api.tournamentRegistration(widget.tournamentId),_api.tournamentRounds(widget.tournamentId),_api.tournamentStandings(widget.tournamentId)]);
+      final values=await Future.wait<dynamic>([_api.tournament(widget.tournamentId),_api.tournamentRegistration(widget.tournamentId),_api.tournamentRounds(widget.tournamentId),_api.tournamentStandings(widget.tournamentId),_api.currentUserId()]);
       if(!mounted)return;
-      setState(() { _tournament=values[0] as Map<String,dynamic>; _registration=values[1] as Map<String,dynamic>; _rounds=values[2] as List<Map<String,dynamic>>; _standings=values[3] as List<Map<String,dynamic>>; _loading=false; _error=null; });
+      setState(() { _tournament=values[0] as Map<String,dynamic>; _registration=values[1] as Map<String,dynamic>; _rounds=values[2] as List<Map<String,dynamic>>; _standings=values[3] as List<Map<String,dynamic>>; _currentUserId=values[4] as String; _loading=false; _error=null; });
     }catch(e){if(mounted)setState(() { _loading=false; _error=e.toString(); });}
   }
   Future<void> _registrationAction()async{
@@ -114,7 +115,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>{
           if(_rounds.isEmpty)const Padding(padding:EdgeInsets.all(16),child:Text('Pairings will appear when the organizer starts the tournament.',style:TextStyle(color:Colors.white54))),
           for(final round in _rounds)...[
             Padding(padding:const EdgeInsets.only(top:14,bottom:6),child:Text('ROUND '+round['roundNumber'].toString()+' · '+(round['status']??'').toString().toUpperCase(),style:const TextStyle(color:Color(0xFFB98B45),fontWeight:FontWeight.w800))),
-            for(final p in (round['pairings'] as List<dynamic>? ?? const []).cast<Map<String,dynamic>>())_PairingTile(pairing:p),
+            for(final p in (round['pairings'] as List<dynamic>? ?? const []).cast<Map<String,dynamic>>())_PairingTile(pairing:p,currentUserId:_currentUserId),
           ],
           const SizedBox(height:22),const Text('STANDINGS',style:TextStyle(fontWeight:FontWeight.w800,fontSize:17)),
           if(_standings.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('Standings will appear as games finish.',style:TextStyle(color:Colors.white54))),
@@ -125,19 +126,21 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>{
   }
 }
 class _PairingTile extends StatelessWidget{
-  const _PairingTile({required this.pairing});
+  const _PairingTile({required this.pairing,required this.currentUserId});
   final Map<String,dynamic> pairing;
+  final String currentUserId;
   @override
   Widget build(BuildContext context){
     final white=pairing['white'] as Map<String,dynamic>? ?? {};
     final black=pairing['black'] as Map<String,dynamic>?;
     final gameId=pairing['gameId']?.toString();
+    final isPlayer=white['userId']?.toString()==currentUserId||black?['userId']?.toString()==currentUserId;
     return Card(color:const Color(0xFF1A1E25),child:ListTile(
       leading:CircleAvatar(child:Text((pairing['boardNumber']??'-').toString())),
       title:Text((white['displayName']??'Player').toString()+(black==null?' · BYE':' vs '+(black['displayName']??'Player').toString()),style:const TextStyle(fontWeight:FontWeight.w700)),
       subtitle:Text(black==null?'Bye awarded':(pairing['outcome']?.toString()??pairing['status']?.toString()??'Scheduled').toUpperCase()),
-      trailing:gameId==null?null:const Icon(Icons.play_circle_outline,color:Color(0xFFB98B45)),
-      onTap:gameId==null?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>OnlineMatchScreen(gameId:gameId))),
+      trailing:gameId==null?null:Icon(isPlayer?Icons.play_circle_outline:Icons.lock_outline,color:isPlayer?const Color(0xFFB98B45):Colors.white38),
+      onTap:gameId==null||!isPlayer?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>OnlineMatchScreen(gameId:gameId))),
     ));
   }
 }
