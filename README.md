@@ -74,3 +74,8 @@ Live matches support server-validated current-position threefold-repetition and 
 ## Authentication UX
 
 The Account tab displays the signed-in player profile and supports sign-out. Authenticated API requests recover expired access tokens through serialized refresh-token rotation. Email OTP, password recovery and account deletion remain pending. See [Authentication UX](docs/authentication-ux.md).
+
+
+## M-Pesa sandbox
+
+An isolated Safaricom Daraja sandbox STK Push adapter is implemented for integration testing. It records sandbox payment attempts but does not credit player wallets or enable cash stakes/withdrawals. Configure sandbox credentials only through backend environment secrets and apply migration `0011_mpesa_sandbox_payment_intents.sql`. See [Daraja sandbox setup](docs/mpesa-daraja-sandbox.md).
