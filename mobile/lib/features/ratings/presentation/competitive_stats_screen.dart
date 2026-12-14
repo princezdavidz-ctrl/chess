@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../marketplace/data/marketplace_api.dart';
+import 'match_replay_screen.dart';
+import 'player_profile_screen.dart';
 
 class CompetitiveStatsScreen extends StatefulWidget {
   const CompetitiveStatsScreen({super.key});
@@ -173,6 +175,9 @@ class _CompetitiveStatsScreenState extends State<CompetitiveStatsScreen>
                 final timeLabel = time == null ? '' : '${time.toLocal()}'.split('.').first;
                 return Card(
                   child: ListTile(
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => MatchReplayScreen(gameId: match['gameId'].toString()),
+                    )),
                     leading: Icon(
                       result == 'win' ? Icons.emoji_events : result == 'draw' ? Icons.handshake_outlined : Icons.close,
                       color: result == 'win' ? const Color(0xFFE2B96F) : Colors.white60,
@@ -224,6 +229,9 @@ class _CompetitiveStatsScreenState extends State<CompetitiveStatsScreen>
             ),
           ...players.map((player) => Card(
             child: ListTile(
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => PlayerProfileScreen(playerId: player['userId'].toString()),
+              )),
               leading: CircleAvatar(
                 backgroundColor: const Color(0xFFB98B45).withValues(alpha: 0.18),
                 child: Text('${player['rank']}'),
