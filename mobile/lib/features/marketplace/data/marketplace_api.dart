@@ -144,6 +144,12 @@ class MarketplaceApi {
     });
   }
 
+  Future<List<Map<String, dynamic>>> activeGames() async {
+    final result = await _request('GET', '/games?limit=50');
+    return (result['games'] as List<dynamic>? ?? const [])
+        .cast<Map<String, dynamic>>();
+  }
+
   Future<Map<String, dynamic>> acceptChallenge(String challengeId) =>
       _request('POST', '/challenges/$challengeId/accept');
 
