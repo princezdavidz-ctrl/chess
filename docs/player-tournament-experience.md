@@ -17,5 +17,5 @@ The Flutter player app exposes **Tournaments** from the home screen.
 ## Boundaries
 - Tournament discovery and match details require a signed-in player because the mobile API client uses the authenticated session.
 - No entry-fee collection, prize payments, or cash-value wallet activity is exposed.
-- The detail page displays tournament-wide pairings; a personalized your-next-board filter and push notifications remain future improvements.
+- The detail page displays tournament-wide pairings. Only the signed-in player assigned to a pairing can launch that game from the list; other boards remain visible but locked. Push notifications and a dedicated next-board summary remain future improvements.
 - The app has not yet been compiled or exercised against a live API/database in this phase.
