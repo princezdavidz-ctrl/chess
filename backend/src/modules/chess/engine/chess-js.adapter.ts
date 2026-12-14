@@ -4,7 +4,12 @@ import type {
   ChessMoveRecord,
   ChessPositionStatus,
   ChessRulesEngine,
+  PromotionPiece,
 } from "../domain/chess-rules-engine";
+
+function isPromotionPiece(piece: string): piece is PromotionPiece {
+  return piece === "q" || piece === "r" || piece === "b" || piece === "n";
+}
 
 function toRecord(move: Move): ChessMoveRecord {
   return {
@@ -15,7 +20,7 @@ function toRecord(move: Move): ChessMoveRecord {
     lan: move.lan,
     piece: move.piece,
     ...(move.captured ? { captured: move.captured } : {}),
-    ...(move.promotion ? { promotion: move.promotion } : {}),
+    ...(move.promotion && isPromotionPiece(move.promotion) ? { promotion: move.promotion } : {}),
     flags: move.flags,
   };
 }
