@@ -73,7 +73,19 @@ async function requireAdmin(request: import("node:http").IncomingMessage) {
   return user;
 }
 
+const crmOrigin = process.env.CRM_ORIGIN;
 const server = createServer(async (request, response) => {
+  const origin = request.headers.origin;
+  if (crmOrigin && origin === crmOrigin) {
+    response.setHeader("Access-Control-Allow-Origin", crmOrigin);
+    response.setHeader("Vary", "Origin");
+    response.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    response.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS");
+  }
+  if (request.method === "OPTIONS") {
+    response.writeHead(204);
+    return response.end();
+  }
   try {
     const url = new URL(request.url ?? "/", "http://localhost");
     if (request.method === "GET" && url.pathname === "/") {
