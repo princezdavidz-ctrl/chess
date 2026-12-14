@@ -109,7 +109,10 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         ),
       ),
     );
-    if (created != true) return;
+    if (created != true) {
+      stakeController.dispose();
+      return;
+    }
     final stake = int.tryParse(stakeController.text.trim());
     stakeController.dispose();
     if (stake == null || stake <= 0) {
@@ -186,7 +189,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                     const SizedBox(height: 12),
                     Text(snapshot.error.toString(), textAlign: TextAlign.center),
                     const SizedBox(height: 16),
-                    if (kDebugMode)
+                    if (kDebugMode && !snapshot.error.toString().contains('Sign in'))
                       OutlinedButton.icon(
                         onPressed: _addTestCredits,
                         icon: const Icon(Icons.science_outlined),
