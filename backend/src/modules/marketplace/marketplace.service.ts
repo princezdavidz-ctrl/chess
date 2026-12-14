@@ -259,4 +259,10 @@ export class MarketplaceService {
     } catch (error) { await client.query("ROLLBACK"); throw error; }
     finally { client.release(); }
   }
+
+  async settleGameIfChallenge(gameId: string, commissionBps = 0): Promise<void> {
+    const found = await this.pool.query<{ id:string }>(
+      "SELECT id FROM chess_challenges WHERE accepted_game_id=$1 AND status='matched' LIMIT 1", [gameId]);
+    if (found.rows[0]) await this.settleCompletedChallenge(found.rows[0].id, commissionBps);
+  }
 }
