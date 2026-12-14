@@ -2,6 +2,16 @@ import 'package:flutter/material.dart';
 import '../../marketplace/data/marketplace_api.dart';
 import '../../chess_game/presentation/online_match_screen.dart';
 
+String _tournamentMoney(Object? minor,Object? currencyCode){
+  final code=(currencyCode??'KES').toString().toUpperCase();
+  const zeroDigits={'BIF','CLP','DJF','GNF','ISK','JPY','KMF','KRW','PYG','RWF','UGX','VND','VUV','XAF','XOF','XPF'};
+  const threeDigits={'BHD','IQD','JOD','KWD','LYD','OMR','TND'};
+  final digits=zeroDigits.contains(code)?0:threeDigits.contains(code)?3:2;
+  final factor=digits==0?1:digits==3?1000:100;
+  final amount=(minor as num?)?.toDouble()??0;
+  return (amount/factor).toStringAsFixed(digits)+' '+code;
+}
+
 class TournamentScreen extends StatefulWidget {
   const TournamentScreen({super.key});
   @override
@@ -49,14 +59,14 @@ class _TournamentScreenState extends State<TournamentScreen>{
             _Meta(icon:Icons.event_available,label:'Ends '+_date(t['ends_at'])+' · '+_duration(t['starts_at'],t['ends_at'])),
             _Meta(icon:Icons.public,label:t['visibility']=='global'?'Global tournament':'Private tournament'),
             if(t['timezone']!=null)_Meta(icon:Icons.schedule,label:'Organizer timezone · '+t['timezone'].toString()),
-            _Meta(icon:Icons.confirmation_number_outlined,label:t['entry_mode']=='paid'?'Entry '+(((t['entry_fee_minor'] as num?)?.toInt()??0)/100).toStringAsFixed(2)+' '+(t['currency_code']??''):'Free entry'),
-            _Meta(icon:Icons.emoji_events_outlined,label:'Prize '+(((t['prize_pool_minor'] as num?)?.toInt()??0)/100).toStringAsFixed(2)+' '+(t['currency_code']??'')),
+            _Meta(icon:Icons.confirmation_number_outlined,label:t['entry_mode']=='paid'?'Entry '+_tournamentMoney(t['entry_fee_minor'],t['currency_code']):'Free entry'),
+            _Meta(icon:Icons.emoji_events_outlined,label:'Prize '+_tournamentMoney(t['prize_pool_minor'],t['currency_code'])),
             if(t['winner_name']!=null)_Meta(icon:Icons.workspace_premium,label:'Winner '+t['winner_name'].toString()+' · prize payout pending approval'),
             _Meta(icon:Icons.account_tree,label:t['format']=='swiss'?'Swiss':'Knockout'),
             _Meta(icon:Icons.people_outline,label:(t['registered_players']??0).toString()+' / '+(t['max_players']??0).toString()+' players'),
             _Meta(icon:Icons.timer_outlined,label:(((t['initial_time_ms'] as num?)?.toInt()??0)~/60000).toString()+' min + '+(((t['increment_ms'] as num?)?.toInt()??0)~/1000).toString()+'s'),
-            _Meta(icon:Icons.confirmation_number_outlined,label:t['entry_mode']=='paid'?'Entry '+(((t['entry_fee_minor'] as num?)?.toInt()??0)/100).toStringAsFixed(2)+' '+(t['currency_code']??''):'Free entry'),
-            _Meta(icon:Icons.emoji_events_outlined,label:'Prize '+(((t['prize_pool_minor'] as num?)?.toInt()??0)/100).toStringAsFixed(2)+' '+(t['currency_code']??'')),
+            _Meta(icon:Icons.confirmation_number_outlined,label:t['entry_mode']=='paid'?'Entry '+_tournamentMoney(t['entry_fee_minor'],t['currency_code']):'Free entry'),
+            _Meta(icon:Icons.emoji_events_outlined,label:'Prize '+_tournamentMoney(t['prize_pool_minor'],t['currency_code'])),
             const SizedBox(height:10),const Align(alignment:Alignment.centerRight,child:Text('VIEW DETAILS  →',style:TextStyle(color:Color(0xFFB98B45),fontWeight:FontWeight.w800,fontSize:11))),
           ])),
         )),
@@ -94,11 +104,11 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>{
     try{
       if(_registration['registered']==true&&_registration['status']=='registered'){
         final result=await _api.withdrawFromTournament(widget.tournamentId);
-        if(mounted){final refund=((result['refundedMinor'] as num?)?.toInt()??0)/100;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(refund>0?'Registration cancelled. '+refund.toStringAsFixed(2)+' '+(result['currencyCode']??'')+' simulated credits refunded.':'Registration cancelled.')));}
+        if(mounted){final refund=(result['refundedMinor'] as num?)?.toInt()??0;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(refund>0?'Registration cancelled. '+_tournamentMoney(refund,result['currencyCode'])+' simulated credits refunded.':'Registration cancelled.')));}
       }else{
         if(_tournament?['entry_mode']=='paid'){await _api.ensureWallet((_tournament?['currency_code']??'KES').toString());}
         final result=await _api.registerForTournament(widget.tournamentId);
-        if(mounted){final fee=((result['entryFeeMinor'] as num?)?.toInt()??0)/100;final platformFee=((result['platformFeeMinor'] as num?)?.toInt()??0)/100;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(result['entryMode']=='paid'?'Entry recorded: '+fee.toStringAsFixed(2)+' '+(result['currencyCode']??'')+' · platform fee '+platformFee.toStringAsFixed(2)+' (simulated credits only)':'You are registered for free.')));}
+        if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(result['entryMode']=='paid'?'Entry recorded: '+_tournamentMoney(result['entryFeeMinor'],result['currencyCode'])+' · platform fee '+_tournamentMoney(result['platformFeeMinor'],result['currencyCode'])+' (simulated credits only)':'You are registered for free.')));}
       }
       await _load();
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
@@ -137,8 +147,8 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>{
             _Meta(icon:Icons.calendar_today,label:'Starts '+_date(t['starts_at'])),
             _Meta(icon:Icons.event_available,label:'Ends '+_date(t['ends_at'])),
             _Meta(icon:Icons.event_busy,label:'Registration closes '+_date(t['registration_closes_at'])),
-            _Meta(icon:Icons.confirmation_number_outlined,label:t['entry_mode']=='paid'?'Entry '+(((t['entry_fee_minor'] as num?)?.toInt()??0)/100).toStringAsFixed(2)+' '+(t['currency_code']??'')+' · simulated credits only':'Free entry'),
-            _Meta(icon:Icons.emoji_events_outlined,label:'Prize '+(((t['prize_pool_minor'] as num?)?.toInt()??0)/100).toStringAsFixed(2)+' '+(t['currency_code']??'')),
+            _Meta(icon:Icons.confirmation_number_outlined,label:t['entry_mode']=='paid'?'Entry '+_tournamentMoney(t['entry_fee_minor'],t['currency_code'])+' · simulated credits only':'Free entry'),
+            _Meta(icon:Icons.emoji_events_outlined,label:'Prize '+_tournamentMoney(t['prize_pool_minor'],t['currency_code'])),
             _Meta(icon:Icons.people_outline,label:(t['registered_players']??0).toString()+' / '+(t['max_players']??0).toString()+' players'),
             _Meta(icon:Icons.timer_outlined,label:(((t['initial_time_ms'] as num?)?.toInt()??0)~/60000).toString()+' min + '+(((t['increment_ms'] as num?)?.toInt()??0)~/1000).toString()+'s'),
             if(canRegister||canWithdraw)Padding(padding:const EdgeInsets.only(top:14),child:SizedBox(width:double.infinity,child:FilledButton(onPressed:_busy?null:_registrationAction,child:_busy?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):Text(canWithdraw?'Withdraw registration':'Register for tournament')))),
