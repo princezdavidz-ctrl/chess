@@ -396,7 +396,11 @@ const server = createServer(async (request, response) => {
     }
     return send(response, 405, { error: "METHOD_NOT_ALLOWED", message: "Method not allowed." });
   } catch (error) {
-    if (error instanceof TournamentError) {\n      const status = error.code.endsWith("_NOT_FOUND") ? 404 : error.code === "TOURNAMENT_FULL" || error.code === "ALREADY_REGISTERED" ? 409 : 400;\n      return send(response,status,{error:error.code,message:error.message});\n    }\n    if (error instanceof ModerationError) {
+    if (error instanceof TournamentError) {
+      const status = error.code.endsWith("_NOT_FOUND") ? 404 : error.code === "TOURNAMENT_FULL" || error.code === "ALREADY_REGISTERED" ? 409 : 400;
+      return send(response,status,{error:error.code,message:error.message});
+    }
+    if (error instanceof ModerationError) {
       const status = error.code === "ADMIN_REQUIRED" || error.code === "PLAY_RESTRICTED" ? 403 :
         error.code.endsWith("_NOT_FOUND") ? 404 : 400;
       return send(response, status, { error: error.code, message: error.message });
