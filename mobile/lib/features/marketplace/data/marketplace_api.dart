@@ -31,51 +31,88 @@ class MarketplaceApi {
     return token;
   }
 
+  Future<http.Response> _send(
+    String method,
+    Uri uri,
+    Map<String, String> headers, {
+    Map<String, dynamic>? body,
+  }) {
+    switch (method) {
+      case 'GET':
+        return _client.get(uri, headers: headers);
+      case 'POST':
+        return _client.post(uri, headers: headers, body: jsonEncode(body ?? <String, dynamic>{}));
+      case 'PATCH':
+        return _client.patch(uri, headers: headers, body: jsonEncode(body ?? <String, dynamic>{}));
+      default:
+        throw MarketplaceApiException('Unsupported request method.');
+    }
+  }
+
+  Future<bool> _refreshSession() async {
+    final refreshToken = await _storage.read(key: 'refresh_token');
+    if (refreshToken == null || refreshToken.isEmpty) return false;
+    try {
+      final response = await _client.post(
+        Uri.parse('$_baseUrl/auth/refresh'),
+        headers: const {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        body: jsonEncode({'refreshToken': refreshToken}),
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        await _storage.delete(key: 'access_token');
+        await _storage.delete(key: 'refresh_token');
+        return false;
+      }
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      final accessToken = decoded['accessToken'];
+      final rotatedRefreshToken = decoded['refreshToken'];
+      if (accessToken is! String || rotatedRefreshToken is! String) {
+        await _storage.delete(key: 'access_token');
+        await _storage.delete(key: 'refresh_token');
+        return false;
+      }
+      await _storage.write(key: 'access_token', value: accessToken);
+      await _storage.write(key: 'refresh_token', value: rotatedRefreshToken);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<Map<String, dynamic>> _request(
     String method,
     String path, {
     Map<String, dynamic>? body,
   }) async {
-    final token = await _token();
     final uri = Uri.parse('$_baseUrl$path');
-    final headers = <String, String>{
-      'Authorization': 'Bearer $token',
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-    };
-    late http.Response response;
-    switch (method) {
-      case 'GET':
-        response = await _client.get(uri, headers: headers);
-        break;
-      case 'POST':
-        response = await _client.post(
-          uri,
-          headers: headers,
-          body: jsonEncode(body ?? <String, dynamic>{}),
-        );
-        break;
-      case 'PATCH':
-        response = await _client.patch(
-          uri,
-          headers: headers,
-          body: jsonEncode(body ?? <String, dynamic>{}),
-        );
-        break;
-      default:
-        throw MarketplaceApiException('Unsupported request method.');
+    Future<http.Response> sendWithToken(String token) => _send(
+      method,
+      uri,
+      {
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: body,
+    );
+
+    var token = await _token();
+    var response = await sendWithToken(token);
+    if (response.statusCode == 401 && await _refreshSession()) {
+      token = await _token();
+      response = await sendWithToken(token);
     }
     final decoded = response.body.isEmpty
         ? <String, dynamic>{}
         : jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw MarketplaceApiException(
-        decoded['message']?.toString() ?? 'Marketplace request failed.',
+        decoded['message']?.toString() ??
+            (response.statusCode == 401 ? 'Your session expired. Sign in again.' : 'Request failed.'),
       );
     }
     return decoded;
   }
-
 
   Future<Map<String, dynamic>> _publicPost(
     String path,
@@ -130,6 +167,22 @@ class MarketplaceApi {
 
   Future<void> cancelMatchmaking() async {
     await _request('POST', '/matchmaking/cancel');
+  }
+
+  Future<void> logout() async {
+    final refreshToken = await _storage.read(key: 'refresh_token');
+    try {
+      if (refreshToken != null && refreshToken.isNotEmpty) {
+        await _client.post(
+          Uri.parse('$_baseUrl/auth/logout'),
+          headers: const {'Content-Type': 'application/json'},
+          body: jsonEncode({'refreshToken': refreshToken}),
+        );
+      }
+    } finally {
+      await _storage.delete(key: 'access_token');
+      await _storage.delete(key: 'refresh_token');
+    }
   }
 
   Future<void> ensureWallet(String currencyCode) async {
