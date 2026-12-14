@@ -51,3 +51,10 @@ Amounts are `BIGINT` minor units, never floating point. Wallets are currency-spe
 The backend now exposes authenticated wallet and challenge routes. Challenge acceptance, stake reservation and game creation share one PostgreSQL transaction. Completed challenge games trigger settlement through the authoritative game API and Socket.IO path. Development credit issuance is disabled unless `ALLOW_DEVELOPMENT_CREDITS=true` and `NODE_ENV` is not `production`.
 
 Apply migrations `0001` through `0004` in order. Migration 0003 adds the simulated wallet and challenge tables; migration 0004 adds the immutable simulated platform-fee ledger. The Flutter client currently supports KES marketplace browsing and challenge creation/acceptance. OTP verification, expanded currency selection, dispute handling and production hardening remain outstanding.
+
+
+## Online match client integration
+
+The Flutter marketplace now opens `OnlineMatchScreen` immediately after the server accepts a challenge and returns its `gameId`. The screen loads the authoritative snapshot from `GET /games/:id`, authenticates a Socket.IO connection with the access token, joins the participant-only game room, and applies versioned `game:state` snapshots. Moves, draw offers/acceptance, and resignation are sent as server actions with the current `expectedVersion`; the client board is rebuilt from the returned FEN and is not authoritative. Board orientation follows the signed-in player's assigned seat, keeping that player's pieces at the bottom. The screen displays server clock values and refreshes its display each second.
+
+This integration is committed but has not yet been compiled or exercised against a running PostgreSQL/API environment. Reconnect snapshot recovery, token refresh during a long match, move promotion UX, player display names, and robust timeout adjudication remain follow-up work. The app must continue to treat balances as simulated credits only.
