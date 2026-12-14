@@ -108,7 +108,7 @@ export class MarketplaceService {
     finally { client.release(); }
   }
 
-  async listChallenges(userId: string, limit = 50): Promise<ChallengeView[]> {
+  async listChallenges(userId: string, limit = 50, currencyCode = 'KES'): Promise<ChallengeView[]> {
     const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
     const result = await this.pool.query(
       `UPDATE chess_challenges SET status='expired',updated_at=now()
