@@ -162,3 +162,15 @@ PLATFORM_COMMISSION_BPS=0
 ```
 
 **Important:** development credits have no cash value and cannot be deposited, withdrawn, transferred out or redeemed. Do not enable development-credit issuance in production. This implementation is not a legal or licensing approval for real-money contests.
+
+
+## Flutter client configuration
+
+The mobile app now has a player sign-in/registration screen and an initial KES challenge marketplace screen. The client stores access and refresh tokens using Flutter Secure Storage.
+
+Set the API origin at build time:
+```bash
+flutter pub get
+flutter run --dart-define=CHESS_API_URL=http://10.0.2.2:3000
+```
+Use the appropriate reachable API host for a physical device or iOS simulator; `10.0.2.2` is the Android emulator host alias. The marketplace currently displays KES challenges only. Additional currencies and OTP verification remain follow-up work.
