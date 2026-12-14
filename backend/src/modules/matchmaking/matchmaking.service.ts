@@ -63,7 +63,8 @@ export class MatchmakingService {
       if (row?.status === "waiting") {
         if (Number(row.initial_time_ms) !== input.initialTimeMs || Number(row.increment_ms) !== input.incrementMs) {
           await client.query("COMMIT");
-          return { status: "waiting", queueId: row.id, category };
+          return { status: "waiting", queueId: row.id, category,
+            initialTimeMs: Number(row.initial_time_ms), incrementMs: Number(row.increment_ms) };
         }
         queueId = row.id;
       } else {
