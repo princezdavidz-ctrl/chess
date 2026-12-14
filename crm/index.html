@@ -55,7 +55,7 @@
             <label>Registration closes<input name="registrationClosesAt" type="datetime-local" required /></label>
             <label>Time control<select name="timeControl"><option value="60000:0">Bullet · 1+0</option><option value="180000:0">Blitz · 3+0</option><option value="300000:0" selected>Blitz · 5+0</option><option value="600000:5">Rapid · 10+5</option><option value="900000:10">Rapid · 15+10</option><option value="1800000:0">Rapid · 30+0</option><option value="5400000:30">Classical · 90+30</option></select></label>
             <label>Currency code<input name="currencyCode" value="KES" maxlength="3" pattern="[A-Za-z]{3}" required /></label>
-            <label class="full">Simulated entry fee (minor units)<input name="entryFeeMinor" type="number" min="0" max="100000000" value="0" required /><small>Development credits only. This does not collect money.</small></label>
+            
           </div>
           <div class="notice">New tournaments are saved as drafts. Review the details, then open registration when ready.</div>
           <button class="primary" type="submit">＋ Create draft tournament</button>
@@ -122,7 +122,7 @@
   $("searchBox").addEventListener("input",render);
   $("createForm").addEventListener("submit",async e=>{
     e.preventDefault(); const f=new FormData(e.currentTarget); const [initialTimeMs,incrementMs]=String(f.get("timeControl")).split(":").map(Number);
-    const payload={name:f.get("name"),description:f.get("description"),format:f.get("format"),maxPlayers:Number(f.get("maxPlayers")),startsAt:new Date(f.get("startsAt")).toISOString(),registrationClosesAt:new Date(f.get("registrationClosesAt")).toISOString(),initialTimeMs,incrementMs,currencyCode:String(f.get("currencyCode")).toUpperCase(),entryFeeMinor:Number(f.get("entryFeeMinor"))};
+    const payload={name:f.get("name"),description:f.get("description"),format:f.get("format"),maxPlayers:Number(f.get("maxPlayers")),startsAt:new Date(f.get("startsAt")).toISOString(),registrationClosesAt:new Date(f.get("registrationClosesAt")).toISOString(),initialTimeMs,incrementMs,currencyCode:String(f.get("currencyCode")).toUpperCase()};
     message("createMessage","Creating tournament…");
     try { const data=await api("/admin/tournaments",{method:"POST",body:JSON.stringify(payload)}); e.currentTarget.reset(); toast("Draft tournament created."); message("createMessage","Created: "+data.tournament.name); await load(); }
     catch(error){message("createMessage",error.message,true);}
