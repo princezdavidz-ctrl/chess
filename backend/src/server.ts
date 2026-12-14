@@ -138,7 +138,7 @@ const server = createServer(async (request, response) => {
       for (const game of activeGames) {
         if (game.phase === "completed") await marketplace?.settleGameIfChallenge(game.id, Number(process.env.PLATFORM_COMMISSION_BPS ?? 0));
       }
-      return send(response, 200, { games: activeGames });
+      return send(response, 200, { games: activeGames.filter((game) => game.phase === "active") });
     }
 
     if (url.pathname === "/games" && request.method === "POST") {
