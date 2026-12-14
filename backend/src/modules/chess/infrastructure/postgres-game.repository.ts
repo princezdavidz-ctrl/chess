@@ -1,4 +1,5 @@
 import { Pool, type PoolClient } from "pg";
+import { Chess } from "chess.js";
 import type { GameSnapshot, PlayerSeat } from "./game-session.service";
 import { GameRepositoryConflictError, type GameRepository } from "./game.repository";
 
@@ -98,7 +99,7 @@ export class PostgresGameRepository implements GameRepository {
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
           [snapshot.id, index + 1, player.userId, move.color, move.from, move.to, move.san,
             move.lan, move.piece, move.captured ?? null, move.promotion ?? null,
-            move.flags, index === snapshot.moves.length - 1 ? snapshot.fen : null],
+            move.flags, replay.fen()],
         );
       }
       const update = await client.query(
