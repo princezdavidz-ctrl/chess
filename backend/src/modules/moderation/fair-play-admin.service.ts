@@ -68,7 +68,7 @@ export class FairPlayAdminService {
       `SELECT g.status,r.completed_at FROM chess_games g
        JOIN chess_game_results r ON r.game_id=g.id
        WHERE g.id=$1 AND g.status='completed'
-         AND EXISTS(SELECT 1 FROM chess_game_players p WHERE p.game_id=g.id AND p.user_id=$2)`,
+         AND r.completed_at > now()-interval '7 days'\n         AND EXISTS(SELECT 1 FROM chess_game_players p WHERE p.game_id=g.id AND p.user_id=$2)`,
       [gameId,userId]);
     if (!game.rows[0]) throw new ModerationError("DISPUTE_UNAVAILABLE","Only a participant in a completed match can dispute it.");
     const result = await this.pool.query(
@@ -87,43 +87,53 @@ export class FairPlayAdminService {
        WHERE g.id=$1 AND g.status='completed'`,[gameId]);
     const players = game.rows[0];
     if (!players) return;
-    const cadence = await this.pool.query<{fast_moves:number;move_count:number}>(
+    const cadence = await this.pool.query<{player_id:string;fast_moves:number;move_count:number}>(
       `WITH intervals AS (
-         SELECT EXTRACT(EPOCH FROM (created_at - LAG(created_at) OVER (ORDER BY ply)))*1000 AS gap_ms
+         SELECT player_id,
+           EXTRACT(EPOCH FROM (created_at - LAG(created_at) OVER (PARTITION BY player_id ORDER BY ply)))*1000 AS gap_ms
          FROM chess_moves WHERE game_id=$1
        )
-       SELECT count(*) FILTER (WHERE gap_ms BETWEEN 0 AND 400)::int AS fast_moves,
-              count(gap_ms)::int AS move_count FROM intervals`,[gameId]);
-    const fastMoves = Number(cadence.rows[0]?.fast_moves ?? 0);
-    const moveCount = Number(cadence.rows[0]?.move_count ?? 0);
+       SELECT player_id,
+         count(*) FILTER (WHERE gap_ms BETWEEN 0 AND 400)::int AS fast_moves,
+         count(gap_ms)::int AS move_count
+       FROM intervals GROUP BY player_id`,[gameId]);
     // Weak signal only: fast sequences can be caused by premoves or normal play.
-    if (moveCount >= 20 && fastMoves >= 12) {
-      for (const playerId of [players.white_id,players.black_id]) {
+    for (const row of cadence.rows) {
+      const fastMoves = Number(row.fast_moves);
+      const moveCount = Number(row.move_count);
+      if (moveCount >= 10 && fastMoves >= 8) {
         await this.pool.query(
           `INSERT INTO fair_play_signals(game_id,player_user_id,signal_code,confidence,evidence)
            VALUES($1,$2,'high_fast_move_cadence','low',$3::jsonb)
            ON CONFLICT(game_id,player_user_id,signal_code) DO NOTHING`,
-          [gameId,playerId,JSON.stringify({fastMoveCount:fastMoves,totalMoves:moveCount,thresholdMs:400})]);
+          [gameId,row.player_id,JSON.stringify({fastMoveCount:fastMoves,totalMoves:moveCount,thresholdMs:400})]);
       }
     }
-    const rematches = await this.pool.query<{games:number;one_sided_results:number;winner_id:string|null}>(
-      `SELECT count(*)::int AS games,
-         count(*) FILTER (WHERE r.outcome<>'draw')::int AS one_sided_results,
-         (array_agg(r.winner_user_id ORDER BY r.completed_at DESC)
-           FILTER (WHERE r.outcome<>'draw'))[1] AS winner_id
-       FROM chess_challenges c JOIN chess_game_results r ON r.game_id=c.accepted_game_id
-       WHERE c.status='matched' AND c.accepted_game_id<>$1
-         AND c.created_at > now()-interval '24 hours'
-         AND ((c.creator_user_id=$2 AND c.opponent_user_id=$3)
-           OR (c.creator_user_id=$3 AND c.opponent_user_id=$2))`,
+    const rematches = await this.pool.query<{games:number;decisive_matches:number;winner_id:string|null}>(
+      `WITH pair_games AS (
+         SELECT r.winner_user_id,r.outcome
+         FROM chess_challenges c JOIN chess_game_results r ON r.game_id=c.accepted_game_id
+         WHERE c.status='matched' AND c.accepted_game_id<>$1
+           AND c.created_at > now()-interval '24 hours'
+           AND ((c.creator_user_id=$2 AND c.opponent_user_id=$3)
+             OR (c.creator_user_id=$3 AND c.opponent_user_id=$2))
+       ), winner_counts AS (
+         SELECT winner_user_id,count(*)::int AS wins
+         FROM pair_games WHERE outcome<>'draw' AND winner_user_id IS NOT NULL
+         GROUP BY winner_user_id ORDER BY wins DESC LIMIT 1
+       )
+       SELECT (SELECT count(*)::int FROM pair_games) AS games,
+              (SELECT count(*)::int FROM pair_games WHERE outcome<>'draw') AS decisive_matches,
+              winner_user_id AS winner_id
+       FROM winner_counts`,
       [gameId,players.white_id,players.black_id]);
     const repeated = rematches.rows[0];
-    if (Number(repeated?.games ?? 0) >= 5 && Number(repeated?.one_sided_results ?? 0) >= 4 && repeated?.winner_id) {
+    if (Number(repeated?.games ?? 0) >= 5 && Number(repeated?.decisive_matches ?? 0) >= 4 && repeated?.winner_id) {
       await this.pool.query(
         `INSERT INTO fair_play_signals(game_id,player_user_id,signal_code,confidence,evidence)
          VALUES($1,$2,'repeated_one_sided_rematches','low',$3::jsonb)
          ON CONFLICT(game_id,player_user_id,signal_code) DO NOTHING`,
-        [gameId,repeated.winner_id,JSON.stringify({priorMatches:Number(repeated.games),decisiveMatches:Number(repeated.one_sided_results),windowHours:24})]);
+        [gameId,repeated.winner_id,JSON.stringify({priorMatches:Number(repeated.games),decisiveMatches:Number(repeated.decisive_matches),windowHours:24})]);
     }
   }
 
