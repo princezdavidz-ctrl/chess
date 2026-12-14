@@ -8,6 +8,7 @@ import 'features/marketplace/presentation/marketplace_screen.dart';
 import 'features/ratings/presentation/competitive_stats_screen.dart';
 import 'features/moderation/presentation/admin_moderation_screen.dart';
 import 'features/moderation/presentation/player_moderation_status_screen.dart';
+import 'features/tournaments/presentation/tournament_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -100,6 +101,14 @@ class FoundationScreen extends StatelessWidget {
                   ),
                   icon: const Icon(Icons.emoji_events_outlined),
                   label: const Text('Open challenge marketplace'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const TournamentScreen()),
+                  ),
+                  icon: const Icon(Icons.emoji_events_outlined),
+                  label: const Text('Tournaments'),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
