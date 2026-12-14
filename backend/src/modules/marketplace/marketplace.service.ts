@@ -116,8 +116,8 @@ export class MarketplaceService {
     void result;
     const rows = await this.pool.query(
       `SELECT id,creator_user_id,stake_minor,currency_code,initial_time_ms,increment_ms,status,expires_at
-       FROM chess_challenges WHERE status='open' AND creator_user_id<>$1 AND expires_at>now()
-       ORDER BY created_at DESC LIMIT $2`, [userId,safeLimit]);
+       FROM chess_challenges WHERE status='open' AND creator_user_id<>$1 AND expires_at>now() AND currency_code=$3
+       ORDER BY created_at DESC LIMIT $2`, [userId,safeLimit,currency(currencyCode)]);
     return rows.rows.map((r) => ({
       id:r.id, creatorUserId:r.creator_user_id, stakeMinor:Number(r.stake_minor),
       currencyCode:r.currency_code.trim(), initialTimeMs:Number(r.initial_time_ms),
