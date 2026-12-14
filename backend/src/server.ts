@@ -106,7 +106,9 @@ const server = createServer(async (request, response) => {
         return send(response, 200, await marketplace.getWallet(user.id, walletMatch[1]));
       }
       if (url.pathname === "/challenges" && request.method === "GET") {
-        const requestedLimit = Number(url.searchParams.get("limit") ?? 50);\n        const limit = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, Math.trunc(requestedLimit))) : 50;\n        return send(response, 200, { challenges: await marketplace.listChallenges(user.id, limit, url.searchParams.get("currency") ?? "KES") });
+        const requestedLimit = Number(url.searchParams.get("limit") ?? 50);
+        const limit = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, Math.trunc(requestedLimit))) : 50;
+        return send(response, 200, { challenges: await marketplace.listChallenges(user.id, limit, url.searchParams.get("currency") ?? "KES") });
       }
       if (url.pathname === "/challenges" && request.method === "POST") {
         const body = await readJson(request);
@@ -126,6 +128,17 @@ const server = createServer(async (request, response) => {
         }
       }
       return send(response, 404, { error: "NOT_FOUND", message: "Marketplace route not found." });
+    }
+
+    if (url.pathname === "/games" && request.method === "GET") {
+      const user = requireAuth(request);
+      const requestedLimit = Number(url.searchParams.get("limit") ?? 50);
+      const limit = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, Math.trunc(requestedLimit))) : 50;
+      const activeGames = await games.listActiveForUser(user.id, limit);
+      for (const game of activeGames) {
+        if (game.phase === "completed") await marketplace?.settleGameIfChallenge(game.id, Number(process.env.PLATFORM_COMMISSION_BPS ?? 0));
+      }
+      return send(response, 200, { games: activeGames });
     }
 
     if (url.pathname === "/games" && request.method === "POST") {
@@ -150,7 +163,6 @@ const server = createServer(async (request, response) => {
       if (!game.players.some((player) => player.userId === user.id)) {
         return send(response, 403, { error: "NOT_A_PLAYER", message: "Only players in this game may view it." });
       }
-      if (game.phase === "completed") await marketplace?.settleGameIfChallenge(game.id, Number(process.env.PLATFORM_COMMISSION_BPS ?? 0));
       if (game.phase === "completed") await marketplace?.settleGameIfChallenge(game.id, Number(process.env.PLATFORM_COMMISSION_BPS ?? 0));
       return send(response, 200, game);
     }
@@ -180,7 +192,12 @@ const server = createServer(async (request, response) => {
         error.code === "AUTH_UNAVAILABLE" ? 503 : error.code === "USER_NOT_FOUND" ? 404 : 400;
       return send(response, status, { error: error.code, message: error.message });
     }
-    if (error instanceof MarketplaceError) {\n      const status = error.code === "WALLET_NOT_FOUND" || error.code === "CHALLENGE_UNAVAILABLE" ? 404 :\n        error.code === "INSUFFICIENT_CREDITS" ? 409 : 400;\n      return send(response, status, { error: error.code, message: error.message });\n    }\n    if (error instanceof GameServiceError) {
+    if (error instanceof MarketplaceError) {
+      const status = error.code === "WALLET_NOT_FOUND" || error.code === "CHALLENGE_UNAVAILABLE" ? 404 :
+        error.code === "INSUFFICIENT_CREDITS" ? 409 : 400;
+      return send(response, status, { error: error.code, message: error.message });
+    }
+    if (error instanceof GameServiceError) {
       const status = error.code === "GAME_NOT_FOUND" ? 404 : error.code === "STALE_VERSION" ? 409 :
         error.code === "NOT_A_PLAYER" ? 403 : 400;
       return send(response, status, { error: error.code, message: error.message });
@@ -289,4 +306,5 @@ io.on("connection", (socket) => {
   });
 });
 
-server.listen(port, () => process.stdout.write(`Chess Underground API listening on ${port}\n`));
+server.listen(port, () => process.stdout.write(`Chess Underground API listening on ${port}
+`));
