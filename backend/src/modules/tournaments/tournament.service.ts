@@ -76,6 +76,7 @@ export class TournamentService {
   async list(admin = false) {
     const result = await this.pool.query(
       `SELECT t.*,u.username_normalized AS organizer_username,
+         (SELECT COALESCE(w.display_name,w.username_normalized) FROM app_users w WHERE w.id=t.winner_user_id) AS winner_name,
          count(p.id) FILTER (WHERE p.status IN ('registered','checked_in'))::int AS registered_players
        FROM chess_tournaments t JOIN app_users u ON u.id=t.created_by
        LEFT JOIN chess_tournament_players p ON p.tournament_id=t.id
@@ -232,7 +233,8 @@ export class TournamentService {
   async financialSummary(tournamentId: string) {
     const tournament = await this.pool.query(
       `SELECT id,currency_code,entry_mode,entry_fee_minor,prize_pool_minor,platform_fee_bps,
-        platform_account_code,prize_status,winner_user_id
+        platform_account_code,prize_status,winner_user_id,
+        (SELECT COALESCE(w.display_name,w.username_normalized) FROM app_users w WHERE w.id=chess_tournaments.winner_user_id) AS winner_name
        FROM chess_tournaments WHERE id=$1`,[tournamentId]);
     if (!tournament.rows[0]) throw new TournamentError("TOURNAMENT_NOT_FOUND","Tournament was not found.");
     const totals = await this.pool.query(
@@ -254,7 +256,7 @@ export class TournamentService {
       grossEntriesMinor:Number(s.gross_entries), platformFeeBps:Number(t.platform_fee_bps),
       platformFeePercent:Number(t.platform_fee_bps)/100, platformFeeAllocatedMinor:Number(s.platform_fee_allocated),
       netEntryProceedsMinor:Number(s.net_entry_proceeds), platformAccountCode:t.platform_account_code,
-      prizePoolMinor:Number(t.prize_pool_minor), prizeStatus:t.prize_status, winnerUserId:t.winner_user_id,
+      prizePoolMinor:Number(t.prize_pool_minor), prizeStatus:t.prize_status, winnerUserId:t.winner_user_id, winnerName:t.winner_name,
       cashCollectionEnabled:false, cashPayoutEnabled:false,
     };
   }
