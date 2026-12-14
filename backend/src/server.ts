@@ -99,6 +99,9 @@ const server = createServer(async (request, response) => {
         return send(response, 200, await marketplace.issueDevelopmentCredits(user.id, String(body.currencyCode ?? ""), body.amountMinor));
       }
       const walletMatch = url.pathname.match(/^\/wallet\/([A-Z]{3})$/i);
+      if (walletMatch && request.method === "POST") {
+        return send(response, 200, await marketplace.ensureWallet(user.id, walletMatch[1]));
+      }
       if (walletMatch && request.method === "GET") {
         return send(response, 200, await marketplace.getWallet(user.id, walletMatch[1]));
       }
