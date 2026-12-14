@@ -194,9 +194,17 @@ export class TournamentService {
                WHEN p.bye_user_id=tp.user_id THEN 1
                WHEN gr.outcome='draw' AND (p.white_user_id=tp.user_id OR p.black_user_id=tp.user_id) THEN 0.5
                WHEN gr.winner_user_id=tp.user_id THEN 1 ELSE 0 END),0) END DESC,
-             wins DESC, losses ASC, tp.seed ASC NULLS LAST,tp.registered_at ASC LIMIT 1`,
+             wins DESC, losses ASC, tp.seed ASC NULLS LAST,tp.registered_at ASC LIMIT 2`,
           [tournamentId,current.rows[0].format]);
-        winnerUserId=standings.rows[0]?.user_id ?? null;
+        const leader=standings.rows[0];
+        const runnerUp=standings.rows[1];
+        if(leader && runnerUp &&
+          Number(leader.points)===Number(runnerUp.points) &&
+          Number(leader.wins)===Number(runnerUp.wins) &&
+          Number(leader.losses)===Number(runnerUp.losses)){
+          throw new TournamentError("TOURNAMENT_TIED","The leading players are tied. Resolve a playoff or tie-break before completing the tournament.");
+        }
+        winnerUserId=leader?.user_id ?? null;
         if (Number(current.rows[0].prize_pool_minor ?? 0)>0) {
           if (!winnerUserId) throw new TournamentError("WINNER_NOT_DETERMINED","A tournament winner must be determined before the prize can be allocated.");
           prizeStatus="payout_pending_approval";
@@ -350,7 +358,7 @@ export class TournamentService {
         throw new TournamentError("WITHDRAWAL_UNAVAILABLE","You cannot withdraw from this tournament now.");
       const player=await client.query(
         "SELECT status FROM chess_tournament_players WHERE tournament_id=$1 AND user_id=$2 FOR UPDATE",[tournamentId,userId]);
-      if(player.rows[0]?.status!=="registered")
+      if(!["registered","checked_in"].includes(player.rows[0]?.status))
         throw new TournamentError("WITHDRAWAL_UNAVAILABLE","You cannot withdraw from this tournament now.");
       let refund=0,fee=0;
       if(t.entry_mode==="paid"){
