@@ -89,6 +89,7 @@ export class TournamentService {
   async get(tournamentId: string, admin = false) {
     const result = await this.pool.query(
       `SELECT t.*,u.username_normalized AS organizer_username,
+         (SELECT COALESCE(w.display_name,w.username_normalized) FROM app_users w WHERE w.id=t.winner_user_id) AS winner_name,
          count(p.id) FILTER (WHERE p.status IN ('registered','checked_in'))::int AS registered_players
        FROM chess_tournaments t JOIN app_users u ON u.id=t.created_by
        LEFT JOIN chess_tournament_players p ON p.tournament_id=t.id
