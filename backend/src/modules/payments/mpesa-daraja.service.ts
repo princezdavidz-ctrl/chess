@@ -52,9 +52,9 @@ export class MpesaDarajaService {
   }
 
   private normalizePhone(input: unknown): string {
-    let phone = String(input ?? "").replace(/[\\s+()-]/g, "");
+    let phone = String(input ?? "").replace(/[\s+()-]/g, "");
     if (phone.startsWith("0")) phone = "254" + phone.slice(1);
-    if (!/^254[17]\\d{8}$/.test(phone)) throw new MpesaError("INVALID_PHONE", "Enter a Kenyan M-Pesa number such as 0712345678 or 254712345678.");
+    if (!/^254[17]\d{8}$/.test(phone)) throw new MpesaError("INVALID_PHONE", "Enter a Kenyan M-Pesa number such as 0712345678 or 254712345678.");
     return phone;
   }
 
