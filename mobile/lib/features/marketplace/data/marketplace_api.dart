@@ -188,6 +188,11 @@ class MarketplaceApi {
   Future<Map<String, dynamic>> matchReplay(String gameId) =>
       _request('GET', '/games/$gameId/replay');
 
+  Future<String> currentUserId() async {
+    final result = await _request('GET', '/auth/me');
+    return result['id']?.toString() ?? '';
+  }
+
   Future<List<Map<String, dynamic>>> tournaments() async {
     final result = await _request('GET', '/tournaments');
     return (result['tournaments'] as List<dynamic>? ?? const [])
