@@ -118,7 +118,7 @@ class MarketplaceApi {
       _request('GET', '/wallet/$currencyCode');
 
   Future<List<Map<String, dynamic>>> challenges() async {
-    final result = await _request('GET', '/challenges');
+    final result = await _request('GET', '/challenges?currency=KES');
     return (result['challenges'] as List<dynamic>? ?? const [])
         .cast<Map<String, dynamic>>();
   }
