@@ -128,12 +128,15 @@ export class MpesaDarajaService {
     const metadata = Object.fromEntries(items.map((item) => [String(item.Name ?? ""), item.Value]));
     await this.pool.query(
       `UPDATE mpesa_payment_intents SET
-        status=CASE WHEN $2=0 THEN 'sandbox_success' ELSE 'failed' END,
-        result_code=$2, result_description=$3, mpesa_receipt_number=$4,
-        callback_payload=$5::jsonb, updated_at=now()
+        status=CASE
+          WHEN $2=0 AND amount_kes=$4 AND phone_number=$5 THEN 'sandbox_success'
+          ELSE 'failed' END,
+        result_code=$2, result_description=$3, mpesa_receipt_number=$6,
+        callback_payload=$7::jsonb, updated_at=now()
        WHERE checkout_request_id=$1 AND status IN ('pending','initiating')`,
       [callback.CheckoutRequestID, Number.isFinite(resultCode) ? resultCode : -1,
         String(callback.ResultDesc ?? "No result description").slice(0, 250),
+        Number(metadata.Amount ?? -1), String(metadata.PhoneNumber ?? ""),
         metadata.MpesaReceiptNumber ? String(metadata.MpesaReceiptNumber).slice(0, 40) : null,
         JSON.stringify(payload)]);
   }
