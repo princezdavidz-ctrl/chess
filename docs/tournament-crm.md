@@ -71,6 +71,7 @@ When an organizer completes a tournament, the backend requires all pairings to b
 
 Admin endpoint:
 - `GET /admin/tournaments/:id/finance` — summary of simulated entry, fee, refund and prize records.
+- `GET /admin/tournament-finance/accounts` — cross-tournament platform fee totals grouped by destination ledger account code and currency.
 
 Player app:
 - Global tournaments show schedule, duration, entry type, entry amount and configured prize.
@@ -80,3 +81,6 @@ Player app:
 ### Financial and legal boundary
 
 The platform account code is an internal ledger destination, not a connected bank, M-Pesa or payment-provider account. The current financial workflow does not collect real money, hold cash, pay prizes or convert simulated credits into value. Daraja sandbox callbacks do not fund tournament entries. Real-money entry and prize payment require legal/regulatory clearance for the relevant jurisdictions, approved payment/custody arrangements, KYC/age controls, AML/fraud safeguards, refunds, disputes, tax and payout reconciliation. Keep all cash collection and cash payout disabled until those controls are approved.
+
+
+Swiss tournaments with unresolved ties among the leading players are not automatically completed or awarded. The organizer must resolve a playoff or tie-break before marking the event complete. The current release does not provide an automated Swiss tie-break round generator.
