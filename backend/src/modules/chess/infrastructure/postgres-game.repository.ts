@@ -9,7 +9,7 @@ interface GameRow {
   current_fen: string; version: string; draw_offer_by: string | null;
   initial_time_ms: string; result_winner_user_id: string | null;
   result_outcome: "white_win" | "black_win" | "draw" | null;
-  result_reason: GameSnapshot["result"] extends infer R ? R extends { reason: infer T } ? T : never : never;
+  result_reason: GameResultReason;
   result_completed_at: Date | null;
 }
 interface MoveRow {
