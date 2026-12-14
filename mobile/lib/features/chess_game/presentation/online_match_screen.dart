@@ -257,6 +257,11 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
                         onPressed: _busy ? null : () => _sendAction('game:draw:accept'),
                         child: const Text('Accept draw offer'),
                       ),
+                    OutlinedButton.icon(
+                      onPressed: _busy || !_connected ? null : () => _sendAction('game:draw:claim'),
+                      icon: const Icon(Icons.handshake_outlined),
+                      label: const Text('Claim draw · threefold / 50-move'),
+                    ),
                     Row(
                       children: [
                         Expanded(child: OutlinedButton(
