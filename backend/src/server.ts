@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { Server as SocketIOServer, type Socket } from "socket.io";
 import { Pool } from "pg";
 import { AuthError, AuthService } from "./modules/auth";
 import { GameServiceError, GameSessionService, PersistentGameSessionService, PostgresGameRepository } from "./modules/chess";
