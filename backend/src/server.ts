@@ -9,7 +9,10 @@ const databaseUrl = process.env.DATABASE_URL;
 const games = databaseUrl
   ? new PersistentGameSessionService(PostgresGameRepository.fromConnectionString(databaseUrl))
   : new GameSessionService();
-const authPool = databaseUrl ? new Pool({ connectionString: databaseUrl, max: 5 }) : null;
+const authPool = databaseUrl ? new Pool({
+  connectionString: databaseUrl, max: 5,
+  ...(process.env.PGSSL === "true" ? { ssl: { rejectUnauthorized: true } } : {}),
+}) : null;
 const authSecret = process.env.AUTH_ACCESS_SECRET;
 if (databaseUrl && (!authSecret || authSecret.length < 32)) {
   throw new Error("Set AUTH_ACCESS_SECRET to a random secret of at least 32 characters when DATABASE_URL is configured.");
@@ -165,6 +168,18 @@ io.use((socket, next) => {
 
 const roomFor = (id: string) => `game:${id}`;
 const liveUser = (socket: Socket) => socket.data.user as RealtimeUser;
+const enforceSocketRateLimit = (socket: Socket) => {
+  const now = Date.now();
+  const windowMs = 10_000;
+  const maximumActions = 40;
+  const recent = (socket.data.actionTimestamps as number[] | undefined ?? [])
+    .filter((timestamp) => now - timestamp < windowMs);
+  if (recent.length >= maximumActions) {
+    throw new GameServiceError("RATE_LIMITED", "Too many game actions. Wait a few seconds and try again.");
+  }
+  recent.push(now);
+  socket.data.actionTimestamps = recent;
+};
 const asObject = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const readVersion = (value: unknown) => {
