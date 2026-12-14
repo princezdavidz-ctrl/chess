@@ -241,6 +241,7 @@ io.on("connection", (socket) => {
   const user = liveUser(socket);
   socket.on("game:join", async (raw: unknown, ack?: Ack) => {
     try {
+      enforceSocketRateLimit(socket);
       const gameId = String(asObject(raw).gameId ?? "");
       if (!/^[a-f0-9-]{36}$/i.test(gameId)) throw new GameServiceError("INVALID_GAME_ID", "A valid gameId is required.");
       const snapshot = await games.getGame(gameId);
@@ -256,6 +257,7 @@ io.on("connection", (socket) => {
   const mutate = async (raw: unknown, ack: Ack | undefined,
     operation: (gameId: string, version: number, body: Record<string, unknown>) => ReturnType<typeof games.getGame>) => {
     try {
+      enforceSocketRateLimit(socket);
       const body = asObject(raw);
       const gameId = String(body.gameId ?? "");
       if (!/^[a-f0-9-]{36}$/i.test(gameId)) throw new GameServiceError("INVALID_GAME_ID", "A valid gameId is required.");
