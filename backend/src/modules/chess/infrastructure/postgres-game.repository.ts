@@ -88,8 +88,11 @@ export class PostgresGameRepository implements GameRepository {
       if (snapshot.moves.length < firstNewIndex) {
         throw new Error("Snapshot move history is shorter than persisted history.");
       }
-      for (let index = firstNewIndex; index < snapshot.moves.length; index += 1) {
+      const replay = new Chess();
+      for (let index = 0; index < snapshot.moves.length; index += 1) {
         const move = snapshot.moves[index];
+        replay.move({ from: move.from, to: move.to, ...(move.promotion ? { promotion: move.promotion } : {}) });
+        if (index < firstNewIndex) continue;
         const player = snapshot.players.find((seat) => seat.color === move.color);
         if (!player) throw new Error("Move has no matching player seat.");
         await client.query(
