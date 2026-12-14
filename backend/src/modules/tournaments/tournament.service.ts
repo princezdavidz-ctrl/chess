@@ -262,6 +262,23 @@ export class TournamentService {
     };
   }
 
+  async platformAccountSummary() {
+    const result=await this.pool.query(
+      `SELECT platform_account_code,currency_code,
+        (COALESCE(SUM(platform_fee_minor) FILTER (WHERE event_type='platform_fee_allocation'),0)-
+         COALESCE(SUM(platform_fee_minor) FILTER (WHERE event_type='platform_fee_reversal'),0))::bigint AS allocated_minor,
+        COUNT(DISTINCT tournament_id)::int AS tournaments
+       FROM tournament_financial_ledger
+       WHERE event_type IN ('platform_fee_allocation','platform_fee_reversal')
+       GROUP BY platform_account_code,currency_code
+       ORDER BY platform_account_code,currency_code`);
+    return result.rows.map(row=>({
+      platformAccountCode:row.platform_account_code,currencyCode:String(row.currency_code).trim(),
+      allocatedMinor:Number(row.allocated_minor),tournaments:Number(row.tournaments),
+      cashTransferred:false,
+    }));
+  }
+
   async setPlayerStatus(adminId: string, tournamentId: string, playerId: string, statusInput: unknown) {
     const status = String(statusInput ?? "");
     if(status==="withdrawn"){
