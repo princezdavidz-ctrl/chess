@@ -32,6 +32,91 @@ class _MatchReplayScreenState extends State<MatchReplayScreen> {
     super.dispose();
   }
 
+  Future<void> _openCase({required bool dispute}) async {
+    final detailsController = TextEditingController();
+    final categories = dispute
+        ? <String, String>{
+            'result_error': 'Result error',
+            'clock_issue': 'Clock issue',
+            'disconnect': 'Disconnection',
+            'conduct': 'Player conduct',
+            'other': 'Other',
+          }
+        : <String, String>{
+            'suspected_engine_use': 'Suspected engine use',
+            'collusion': 'Collusion',
+            'abusive_behavior': 'Abusive behaviour',
+            'stalling': 'Stalling',
+            'other': 'Other',
+          };
+    var category = categories.keys.first;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(dispute ? 'Dispute this result' : 'Report this match'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: category,
+                  decoration: const InputDecoration(labelText: 'Reason'),
+                  items: categories.entries.map((entry) => DropdownMenuItem(
+                    value: entry.key, child: Text(entry.value),
+                  )).toList(),
+                  onChanged: (value) {
+                    if (value != null) setDialogState(() => category = value);
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: detailsController,
+                  minLines: 3,
+                  maxLines: 5,
+                  maxLength: 2000,
+                  decoration: const InputDecoration(
+                    labelText: 'Explain what happened',
+                    hintText: 'Include specific moves, events or details.',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () {
+                if (detailsController.text.trim().length < 10) return;
+                Navigator.pop(dialogContext, true);
+              },
+              child: Text(dispute ? 'Submit dispute' : 'Submit report'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed == true) {
+      try {
+        if (dispute) {
+          await _api.disputeGame(widget.gameId, category, detailsController.text.trim());
+        } else {
+          await _api.reportGame(widget.gameId, category, detailsController.text.trim());
+        }
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(dispute ? 'Dispute submitted for review.' : 'Report submitted for review.')),
+        );
+      } catch (error) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString())),
+        );
+      }
+    }
+    detailsController.dispose();
+  }
+
   void _step(int next, int total) {
     setState(() => _ply = next.clamp(0, total).toInt());
   }
@@ -155,6 +240,32 @@ class _MatchReplayScreenState extends State<MatchReplayScreen> {
                 ],
               ),
               const SizedBox(height: 12),
+              const SizedBox(height: 12),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text('Match integrity', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      const Text('Reports are reviewed by a human moderator. A report does not automatically penalise either player.',
+                          style: TextStyle(color: Colors.white60, fontSize: 12)),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () => _openCase(dispute: true),
+                        icon: const Icon(Icons.gavel_outlined),
+                        label: const Text('Dispute result'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _openCase(dispute: false),
+                        icon: const Icon(Icons.flag_outlined),
+                        label: const Text('Report match'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               OutlinedButton.icon(
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: data['pgn'].toString()));
