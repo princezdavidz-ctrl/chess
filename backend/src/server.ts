@@ -33,7 +33,7 @@ const moderation = authPool ? new FairPlayAdminService(authPool) : null;
 const tournaments = authPool ? new TournamentService(authPool) : null;
 const tournamentEngine = authPool ? new TournamentEngineService(authPool) : null;
 const practiceEngine = new PracticeEngineService();
-const matchmaking = authPool ? new MatchmakingService(authPool, (input) => games.createGame(input)) : null;
+const matchmaking = authPool ? new MatchmakingService(authPool, (input) => Promise.resolve(games.createGame(input))) : null;
 
 async function processCompletedChallengeGame(gameId: string): Promise<void> {
   if (!marketplace || !ratings) return;
