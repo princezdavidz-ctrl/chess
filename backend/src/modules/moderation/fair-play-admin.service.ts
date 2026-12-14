@@ -120,7 +120,7 @@ export class FairPlayAdminService {
        ), winner_counts AS (
          SELECT winner_user_id,count(*)::int AS wins
          FROM pair_games WHERE outcome<>'draw' AND winner_user_id IS NOT NULL
-         GROUP BY winner_user_id ORDER BY wins DESC LIMIT 1
+         GROUP BY winner_user_id HAVING count(*) >= 4 ORDER BY wins DESC LIMIT 1
        )
        SELECT (SELECT count(*)::int FROM pair_games) AS games,
               (SELECT count(*)::int FROM pair_games WHERE outcome<>'draw') AS decisive_matches,
