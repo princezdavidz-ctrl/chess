@@ -132,7 +132,7 @@ The migration adds:
 - open/matched/cancelled/expired chess challenges;
 - per-player stake reservation records.
 
-This is a schema foundation only. It does not issue credits or yet expose challenge/wallet endpoints. Challenge acceptance must reserve both players' simulated stakes and create the game in one PostgreSQL transaction. See [Challenge marketplace rules](../docs/challenge-marketplace.md) for the required transaction and settlement behavior.
+The migration provides the persistence foundation for the implemented wallet and challenge services. Development credits are issued only through a guarded development endpoint. Challenge acceptance reserves both players' simulated stakes and creates the game in one PostgreSQL transaction. See [Challenge marketplace rules](../docs/challenge-marketplace.md) for the transaction and settlement behavior.
 
 **Real-money deposits, withdrawals and cash-out are not implemented and must remain disabled.** The wallet schema enforces `wallet_mode = 'simulated'`.
 
