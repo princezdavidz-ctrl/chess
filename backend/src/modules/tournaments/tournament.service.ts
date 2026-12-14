@@ -37,16 +37,39 @@ export class TournamentService {
     const incrementMs = integer(input.incrementMs ?? 0,0,60_000,"Increment milliseconds");
     const currencyCode = String(input.currencyCode ?? "KES").toUpperCase();
     if (!/^[A-Z]{3}$/.test(currencyCode)) throw new TournamentError("INVALID_CURRENCY","Currency must be a three-letter code.");
-    const entryFeeMinor = integer(input.entryFeeMinor ?? 0,0,100_000_000,"Simulated entry fee");
+    const timezone = textValue(String(input.timezone ?? "Africa/Nairobi"),1,80,"Timezone");
+    try { new Intl.DateTimeFormat("en-US",{timeZone:timezone}); } catch { throw new TournamentError("INVALID_TIMEZONE","Use a valid IANA timezone."); }
+    const endsAt = input.endsAt ? new Date(String(input.endsAt)) : new Date(startsAt.getTime()+24*60*60*1000);
+    if (!Number.isFinite(endsAt.getTime()) || endsAt <= startsAt) throw new TournamentError("INVALID_DATES","Tournament end must be after its start.");
+    const entryMode = String(input.entryMode ?? "free");
+    if (!["free","paid"].includes(entryMode)) throw new TournamentError("INVALID_ENTRY_MODE","Choose free or paid entry.");
+    const entryFeeMinor = entryMode === "paid" ? integer(input.entryFeeMinor,1,100_000_000,"Simulated entry fee") : 0;
+    const prizePoolMinor = integer(input.prizePoolMinor ?? 0,0,1_000_000_000,"Configured prize amount");
+    const platformFeeBps = integer(input.platformFeeBps ?? 0,0,2000,"Platform transaction fee percentage in basis points");
+    const platformAccountCode = textValue(String(input.platformAccountCode ?? "platform-main"),3,64,"Platform account code");
+    const visibility = String(input.visibility ?? "global");
+    if (!["global","private"].includes(visibility)) throw new TournamentError("INVALID_VISIBILITY","Choose global or private visibility.");
+    const prizeStatus = prizePoolMinor > 0 ? "committed_simulated" : "not_configured";
     const result = await this.pool.query(
-      `INSERT INTO chess_tournaments(name,description,format,starts_at,registration_closes_at,max_players,
-        initial_time_ms,increment_ms,currency_code,entry_fee_minor,created_by)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+      `INSERT INTO chess_tournaments(name,description,format,starts_at,registration_closes_at,ends_at,timezone,
+        visibility,entry_mode,max_players,initial_time_ms,increment_ms,currency_code,entry_fee_minor,
+        prize_pool_minor,platform_fee_bps,platform_account_code,prize_status,created_by)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
        RETURNING *`,
-      [name,description,format,startsAt.toISOString(),closesAt.toISOString(),maxPlayers,initialTimeMs,incrementMs,currencyCode,entryFeeMinor,adminId],
+      [name,description,format,startsAt.toISOString(),closesAt.toISOString(),endsAt.toISOString(),timezone,
+        visibility,entryMode,maxPlayers,initialTimeMs,incrementMs,currencyCode,entryFeeMinor,
+        prizePoolMinor,platformFeeBps,platformAccountCode,prizeStatus,adminId],
     );
     const tournament = result.rows[0];
-    await this.audit(tournament.id,adminId,"created",{name,format,maxPlayers});
+    if (prizePoolMinor > 0) {
+      await this.pool.query(
+        `INSERT INTO tournament_financial_ledger(tournament_id,event_type,currency_code,gross_amount_minor,
+          net_amount_minor,platform_account_code,idempotency_key,metadata)
+         VALUES($1,'prize_commitment',$2,$3,$3,$4,$5,'{"mode":"simulated_commitment_only","cash_funded":false}'::jsonb)
+         ON CONFLICT(idempotency_key) DO NOTHING`,
+        [tournament.id,currencyCode,prizePoolMinor,platformAccountCode,"prize-commitment:"+tournament.id]);
+    }
+    await this.audit(tournament.id,adminId,"created",{name,format,maxPlayers,entryMode,prizePoolMinor,platformFeeBps,visibility,timezone});
     return tournament;
   }
 
@@ -145,7 +168,9 @@ export class TournamentService {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
-      const locked = await client.query("SELECT status,registration_closes_at,max_players FROM chess_tournaments WHERE id=$1 FOR UPDATE",[tournamentId]);
+      const locked = await client.query(
+        `SELECT status,registration_closes_at,max_players,entry_mode,entry_fee_minor,currency_code,
+          platform_fee_bps,platform_account_code FROM chess_tournaments WHERE id=$1 FOR UPDATE`,[tournamentId]);
       const tournament = locked.rows[0];
       if (!tournament) throw new TournamentError("TOURNAMENT_NOT_FOUND","Tournament was not found.");
       if (tournament.status !== "registration_open" || new Date(tournament.registration_closes_at).getTime() <= Date.now()) {
@@ -153,9 +178,47 @@ export class TournamentService {
       }
       const count = await client.query("SELECT count(*)::int AS total FROM chess_tournament_players WHERE tournament_id=$1 AND status IN ('registered','checked_in')",[tournamentId]);
       if (Number(count.rows[0].total) >= Number(tournament.max_players)) throw new TournamentError("TOURNAMENT_FULL","This tournament is full.");
+      const entryFee = Number(tournament.entry_fee_minor);
+      let fee = 0;
+      if (tournament.entry_mode === "paid") {
+        const wallet = await client.query<{id:string;available_minor:string}>(
+          "SELECT id,available_minor FROM player_wallets WHERE user_id=$1 AND currency_code=$2 FOR UPDATE",
+          [userId,tournament.currency_code]);
+        if (!wallet.rows[0]) throw new TournamentError("WALLET_REQUIRED","Paid tournament entry currently requires a simulated-credit wallet.");
+        if (Number(wallet.rows[0].available_minor) < entryFee) throw new TournamentError("INSUFFICIENT_ENTRY_CREDITS","Insufficient simulated credits for tournament entry.");
+        fee = Math.floor(entryFee * Number(tournament.platform_fee_bps) / 10000);
+        await client.query(
+          "UPDATE player_wallets SET available_minor=available_minor-$2,updated_at=now() WHERE id=$1",
+          [wallet.rows[0].id,entryFee]);
+        await client.query(
+          `INSERT INTO wallet_ledger_entries(wallet_id,entry_type,amount_minor,available_delta_minor,reserved_delta_minor,
+            reference_type,reference_id,idempotency_key,metadata)
+           VALUES($1,'tournament_entry',$2,-$2,0,'tournament',$3,$4,$5::jsonb)`,
+          [wallet.rows[0].id,entryFee,tournamentId,"tournament-entry:"+tournamentId+":"+userId,
+            JSON.stringify({walletMode:"simulated",cashValue:false})]);
+      }
       await client.query("INSERT INTO chess_tournament_players(tournament_id,user_id) VALUES($1,$2)",[tournamentId,userId]);
+      const net = entryFee - fee;
+      await client.query(
+        `INSERT INTO tournament_financial_ledger(tournament_id,user_id,event_type,currency_code,gross_amount_minor,
+          platform_fee_minor,net_amount_minor,fee_bps,platform_account_code,idempotency_key,metadata)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb)`,
+        [tournamentId,userId,tournament.entry_mode === "paid" ? "entry_payment" : "free_registration",
+          tournament.currency_code,entryFee,fee,net,Number(tournament.platform_fee_bps),tournament.platform_account_code,
+          "tournament-registration:"+tournamentId+":"+userId,
+          JSON.stringify({entryMode:tournament.entry_mode,simulated:true,cashValue:false})]);
+      if (fee > 0) {
+        await client.query(
+          `INSERT INTO tournament_financial_ledger(tournament_id,user_id,event_type,currency_code,gross_amount_minor,
+            platform_fee_minor,net_amount_minor,fee_bps,platform_account_code,idempotency_key,metadata)
+           VALUES($1,$2,'platform_fee_allocation',$3,$4,$4,0,$5,$6,$7,$8::jsonb)`,
+          [tournamentId,userId,tournament.currency_code,fee,Number(tournament.platform_fee_bps),tournament.platform_account_code,
+            "tournament-platform-fee:"+tournamentId+":"+userId,
+            JSON.stringify({source:"entry_payment",simulated:true,creditedToCashAccount:false})]);
+      }
       await client.query("COMMIT");
-      return {success:true};
+      return {success:true,entryMode:tournament.entry_mode,entryFeeMinor:entryFee,platformFeeMinor:fee,
+        currencyCode:String(tournament.currency_code).trim(),paymentMode:"simulated_credits_only"};
     } catch(error) { await client.query("ROLLBACK"); if ((error as {code?:string}).code === "23505") throw new TournamentError("ALREADY_REGISTERED","You are already registered."); throw error; }
     finally { client.release(); }
   }
