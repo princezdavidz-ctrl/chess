@@ -143,7 +143,7 @@ const server = createServer(async (request, response) => {
       if (challengeMatch && request.method === "POST") {
         const challengeId = challengeMatch[1];
         if (challengeMatch[2] === "accept") {
-          await moderation?.assertCanPlay(user.id);
+          await moderation?.assertChallengeCanBeAccepted(challengeId, user.id);
           return send(response, 200, await marketplace.acceptChallenge(user.id, challengeId));
         }
         if (challengeMatch[2] === "cancel") {
