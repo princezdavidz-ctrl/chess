@@ -35,3 +35,18 @@ CREATE TABLE IF NOT EXISTS rating_history (
 );
 CREATE INDEX IF NOT EXISTS rating_history_user_idx
   ON rating_history(user_id, created_at DESC);
+
+CREATE OR REPLACE FUNCTION prevent_rating_audit_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'rating audit records are immutable';
+END;
+$$;
+DROP TRIGGER IF EXISTS rated_games_immutable ON rated_games;
+CREATE TRIGGER rated_games_immutable
+BEFORE UPDATE OR DELETE ON rated_games
+FOR EACH ROW EXECUTE FUNCTION prevent_rating_audit_mutation();
+DROP TRIGGER IF EXISTS rating_history_immutable ON rating_history;
+CREATE TRIGGER rating_history_immutable
+BEFORE UPDATE OR DELETE ON rating_history
+FOR EACH ROW EXECUTE FUNCTION prevent_rating_audit_mutation();
