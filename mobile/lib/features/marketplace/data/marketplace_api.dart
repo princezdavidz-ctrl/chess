@@ -1,0 +1,109 @@
+import 'dart:convert';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+
+class MarketplaceApiException implements Exception {
+  MarketplaceApiException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+class MarketplaceApi {
+  MarketplaceApi({http.Client? client, FlutterSecureStorage? storage})
+      : _client = client ?? http.Client(),
+        _storage = storage ?? const FlutterSecureStorage();
+
+  static const _baseUrl = String.fromEnvironment(
+    'CHESS_API_URL',
+    defaultValue: 'http://10.0.2.2:3000',
+  );
+
+  final http.Client _client;
+  final FlutterSecureStorage _storage;
+
+  Future<String> _token() async {
+    final token = await _storage.read(key: 'access_token');
+    if (token == null || token.isEmpty) {
+      throw MarketplaceApiException('Sign in to view the challenge marketplace.');
+    }
+    return token;
+  }
+
+  Future<Map<String, dynamic>> _request(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    final token = await _token();
+    final uri = Uri.parse('$_baseUrl$path');
+    final headers = <String, String>{
+      'Authorization': 'Bearer $token',
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+    late http.Response response;
+    switch (method) {
+      case 'GET':
+        response = await _client.get(uri, headers: headers);
+      case 'POST':
+        response = await _client.post(
+          uri,
+          headers: headers,
+          body: jsonEncode(body ?? <String, dynamic>{}),
+        );
+      default:
+        throw MarketplaceApiException('Unsupported request method.');
+    }
+    final decoded = response.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw MarketplaceApiException(
+        decoded['message']?.toString() ?? 'Marketplace request failed.',
+      );
+    }
+    return decoded;
+  }
+
+  Future<Map<String, dynamic>> wallet(String currencyCode) =>
+      _request('GET', '/wallet/$currencyCode');
+
+  Future<List<Map<String, dynamic>>> challenges() async {
+    final result = await _request('GET', '/challenges');
+    return (result['challenges'] as List<dynamic>? ?? const [])
+        .cast<Map<String, dynamic>>();
+  }
+
+  Future<void> addDevelopmentCredits(String currencyCode, int amountMinor) async {
+    await _request('POST', '/wallet/development-credits', body: {
+      'currencyCode': currencyCode,
+      'amountMinor': amountMinor,
+    });
+  }
+
+  Future<void> createChallenge({
+    required int stakeMinor,
+    required String currencyCode,
+    required int initialTimeMs,
+    required int incrementMs,
+  }) async {
+    await _request('POST', '/challenges', body: {
+      'stakeMinor': stakeMinor,
+      'currencyCode': currencyCode,
+      'initialTimeMs': initialTimeMs,
+      'incrementMs': incrementMs,
+    });
+  }
+
+  Future<void> acceptChallenge(String challengeId) async {
+    await _request('POST', '/challenges/$challengeId/accept');
+  }
+
+  Future<void> cancelChallenge(String challengeId) async {
+    await _request('POST', '/challenges/$challengeId/cancel');
+  }
+
+  void dispose() => _client.close();
+}
