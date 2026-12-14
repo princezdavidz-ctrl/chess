@@ -72,7 +72,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
           ? profile['user'] as Map<String, dynamic>
           : profile;
       _userId = (user['id'] ?? user['userId'])?.toString();
-      final snapshot = await _getGame(token);
+      final snapshot = await _getGame(token);\n      if (!(snapshot['players'] as List<dynamic>).any((p) => p is Map && p['userId'] == _userId)) {\n        throw Exception('This account is not a player in this match.');\n      }
       if (!mounted) return;
       setState(() => _game = snapshot);
       final socket = io.io(
@@ -188,7 +188,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
     final mySeat = players.whereType<Map>().cast<Map>().where((p) => p['userId'] == _userId).toList();
     final myColor = mySeat.isEmpty ? 'w' : mySeat.first['color']?.toString() ?? 'w';
     final opponent = players.whereType<Map>().cast<Map>().where((p) => p['userId'] != _userId).toList();
-    final opponentId = opponent.isEmpty ? 'Opponent' : opponent.first['userId'].toString();
+    final opponentId = opponent.isEmpty ? 'Opponent' : opponent.first['userId'].toString();\n    final opponentColor = myColor == 'w' ? 'b' : 'w';
     final fen = game?['fen']?.toString() ?? 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
     final completed = game?['phase'] == 'completed';
     final activeColor = (game?['clock'] as Map<String, dynamic>?)?['activeColor'];
@@ -216,7 +216,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  _playerBar('BLACK', opponentId, _clockLabel(_remaining('b')), activeColor == 'b'),
+                  _playerBar(opponentColor == 'w' ? 'WHITE' : 'BLACK', opponentId, _clockLabel(_remaining(opponentColor)), activeColor == opponentColor),
                   const SizedBox(height: 12),
                   Center(
                     child: ChessBoardWidget(
@@ -233,7 +233,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _playerBar('WHITE', _userId ?? 'You', _clockLabel(_remaining('w')), activeColor == 'w'),
+                  _playerBar(myColor == 'w' ? 'WHITE' : 'BLACK', _userId ?? 'You', _clockLabel(_remaining(myColor)), activeColor == myColor),
                   const SizedBox(height: 16),
                   if (completed)
                     Card(
@@ -293,7 +293,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
       child: Row(children: [
         Expanded(child: Text('$color · ${id.length > 12 ? id.substring(0, 8) : id}',
             style: const TextStyle(fontWeight: FontWeight.w600))),
-        Text(clock, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, fontFeatures: [])),
+        Text(clock, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
       ]),
     );
   }
