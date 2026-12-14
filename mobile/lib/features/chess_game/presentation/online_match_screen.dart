@@ -32,6 +32,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   String? _error;
   bool _busy = false;
   bool _connected = false;
+  int _boardRevision = 0;
   Timer? _clockTimer;
   int _now = DateTime.now().millisecondsSinceEpoch;
 
@@ -146,7 +147,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   Future<void> _reload() async {
     final token = await _storage.read(key: 'access_token');
     if (token == null) return;
-    try { _applySnapshot(await _getGame(token)); } catch (_) {}
+    try {\n      final snapshot = await _getGame(token);\n      if (mounted) setState(() { _game = snapshot; _boardRevision++; });\n    } catch (_) {}
   }
 
   void _onMove(String from, String to) {
@@ -221,7 +222,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
                   const SizedBox(height: 12),
                   Center(
                     child: ChessBoardWidget(
-                      key: ValueKey('${game['version']}:$fen'),
+                      key: ValueKey('${game['version']}:$fen:$_boardRevision'),
                       game: ChessBoardInterface(fen: fen),
                       playAs: myColor == 'w' ? PieceColor.white : PieceColor.black,
                       rotateBoard: myColor == 'b',
