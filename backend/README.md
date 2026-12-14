@@ -40,3 +40,18 @@ Every successful mutation returns a new snapshot and increments its version. Cli
 3. Clock adjudication is server-side, but timeout mating-possibility adjudication needs a complete FIDE-compliant implementation and fixtures.
 4. WebSocket delivery, reconnect/resume, rate limits, anti-cheat telemetry, audit logs and dispute workflows remain to be implemented.
 5. The API has no wallet, stake reservation, deposit, withdrawal or settlement endpoints. Real-money features remain disabled.
+
+
+## PostgreSQL game-session schema
+
+Migration: `database/migrations/0001_chess_game_sessions.sql`
+
+It creates:
+- `app_users` — stable UUID identity placeholder for the authentication phase.
+- `chess_games` — current FEN, version, clock state and game lifecycle.
+- `chess_game_players` — player-to-colour assignments.
+- `chess_moves` — ordered, immutable move records with resulting FEN.
+- `chess_game_results` — one immutable final result per game.
+- `chess_game_events` — versioned audit/event history.
+
+The TypeScript `GameRepository` port defines the persistence boundary. Its PostgreSQL adapter is not yet connected to the HTTP service. The current HTTP preview still stores games in memory. The repository implementation must use transactions and row locking / compare-and-swap version checks so a move, clock update, result and event cannot partially commit.
