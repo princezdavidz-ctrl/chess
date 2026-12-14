@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:chess_interface/arbiter/flutter_arbiter.dart';
 import 'package:chess_interface/chess_board_widget.dart';
 import 'package:chess_interface/chess_interface_dart.dart';
 import 'package:chess_interface/env.dart';
@@ -17,22 +18,51 @@ class ChessPracticeScreen extends StatefulWidget {
 }
 
 class _ChessPracticeScreenState extends State<ChessPracticeScreen> {
+  static const _startingPosition =
+      'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
   ChessBoardInterface? _game;
+  int _gameRevision = 0;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _startPractice());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startNewGame());
   }
 
-  void _startPractice() {
+  void _startNewGame() {
+    if (!mounted) return;
+
     final provider = context.read<ChessBoardProvider>();
-    provider.init(
-      ChessBoardInterface(
-        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
-      ),
-    );
-    setState(() => _game = provider.game);
+    provider.init(ChessBoardInterface(fen: _startingPosition));
+
+    setState(() {
+      _game = provider.game;
+      _gameRevision++;
+    });
+  }
+
+  void _refreshBoardAfterMove() {
+    if (mounted) setState(() {});
+  }
+
+  String _gameStatus(ChessBoardInterface game) {
+    if (game.isCheckmate()) {
+      return game.turn == PieceColor.white
+          ? 'Black wins by checkmate'
+          : 'White wins by checkmate';
+    }
+    if (game.isStalemate()) return 'Draw by stalemate';
+    if (game.isInsufficientMaterial()) return 'Draw by insufficient material';
+    if (game.isThreefoldRepetition()) return 'Draw by threefold repetition';
+    if (game.isFiftyMoveDraw()) return 'Draw by the fifty-move rule';
+    if (game.isDraw) return 'Draw';
+    if (game.isKingInCheck()) {
+      return game.turn == PieceColor.white
+          ? 'White is in check'
+          : 'Black is in check';
+    }
+    return game.turn == PieceColor.white ? 'White to move' : 'Black to move';
   }
 
   @override
@@ -46,7 +76,7 @@ class _ChessPracticeScreenState extends State<ChessPracticeScreen> {
         actions: [
           IconButton(
             tooltip: 'Restart practice',
-            onPressed: _startPractice,
+            onPressed: _startNewGame,
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -56,57 +86,40 @@ class _ChessPracticeScreenState extends State<ChessPracticeScreen> {
             ? const Center(child: CircularProgressIndicator())
             : LayoutBuilder(
                 builder: (context, constraints) {
-                  final boardSize = math.min(
-                    constraints.maxWidth,
-                    constraints.maxHeight - 150,
-                  ).clamp(240.0, 640.0).toDouble();
+                  final boardSize = math
+                      .min(constraints.maxWidth, constraints.maxHeight - 150)
+                      .clamp(240.0, 640.0)
+                      .toDouble();
+
                   return SingleChildScrollView(
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       children: [
-                        const Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text('BLACK', style: TextStyle(letterSpacing: 2)),
-                            Text('LOCAL PRACTICE',
-                                style: TextStyle(color: Colors.white54)),
-                          ],
-                        ),
+                        _buildPlayerLabels(),
                         const SizedBox(height: 12),
                         ChessBoardWidget(
+                          key: ValueKey('practice-$_gameRevision'),
                           game: game,
+                          arbiter: FlutterArbiter(context: context),
                           playAs: PieceColor.white,
                           rotateBoard: true,
                           boardSize: boardSize,
-                          onMove: (from, to) => setState(() {}),
+                          onMove: (_, __) => _refreshBoardAfterMove(),
                           config: BoardThemeConfig(
                             boardColor: const Color(0xFFB98B45),
                             materialVariety: materialsResources.keys.first,
                           ),
                         ),
                         const SizedBox(height: 12),
-                        const Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text('WHITE', style: TextStyle(letterSpacing: 2)),
-                            Text('Board orientation: White at bottom',
-                                style: TextStyle(color: Colors.white54)),
-                          ],
-                        ),
+                        _buildPlayerLabels(showWhiteAtBottom: true),
                         const SizedBox(height: 18),
                         Text(
-                          game.isCheckmate()
-                              ? 'Checkmate'
-                              : game.isStalemate()
-                                  ? 'Draw by stalemate'
-                                  : game.isKingInCheck()
-                                      ? 'Check'
-                                      : 'Your move',
+                          _gameStatus(game),
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 8),
                         OutlinedButton.icon(
-                          onPressed: _startPractice,
+                          onPressed: _startNewGame,
                           icon: const Icon(Icons.restart_alt),
                           label: const Text('New practice game'),
                         ),
@@ -122,6 +135,24 @@ class _ChessPracticeScreenState extends State<ChessPracticeScreen> {
                 },
               ),
       ),
+    );
+  }
+
+  Widget _buildPlayerLabels({bool showWhiteAtBottom = false}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          showWhiteAtBottom ? 'WHITE' : 'BLACK',
+          style: const TextStyle(letterSpacing: 2),
+        ),
+        Text(
+          showWhiteAtBottom
+              ? 'Board orientation: White at bottom'
+              : 'LOCAL PRACTICE',
+          style: const TextStyle(color: Colors.white54),
+        ),
+      ],
     );
   }
 }

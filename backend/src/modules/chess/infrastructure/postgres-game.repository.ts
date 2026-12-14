@@ -1,7 +1,7 @@
 import { Pool, type PoolClient } from "pg";
 import { Chess } from "chess.js";
-import type { GameResultReason, GameSnapshot, PlayerSeat } from "./game-session.service";
-import { GameRepositoryConflictError, type GameRepository } from "./game.repository";
+import type { GameResultReason, GameSnapshot, PlayerSeat } from "../application/game-session.service";
+import { GameRepositoryConflictError, type GameRepository } from "../application/game.repository";
 
 interface GameRow {
   id: string; status: string; white_remaining_ms: string; black_remaining_ms: string;
