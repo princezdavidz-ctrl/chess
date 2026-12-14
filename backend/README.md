@@ -120,3 +120,18 @@ The server broadcasts `game:state` to both players after each accepted mutation.
 Install dependencies with `npm install`. Socket.IO shares the existing HTTP listener and uses same-origin defaults; configure an explicit origin allowlist at deployment if the API is hosted separately from the app. Clock values in snapshots are authoritative at their `lastStartedAt` timestamp; clients may animate a local display but must never decide flag fall or match result.
 
 This is an initial real-time transport layer, not a production launch sign-off. Load tests, reconnect integration tests, token-expiry handling, per-user action throttles, and deployment origin policy still need verification. Real-money play remains disabled.
+
+
+## Challenge marketplace and simulated-credit schema
+
+Migration: `database/migrations/0003_challenge_marketplace_simulated_wallet.sql`
+
+The migration adds:
+- currency-specific simulated-credit wallets with integer minor-unit balances;
+- append-only wallet ledger entries with idempotency keys;
+- open/matched/cancelled/expired chess challenges;
+- per-player stake reservation records.
+
+This is a schema foundation only. It does not issue credits or yet expose challenge/wallet endpoints. Challenge acceptance must reserve both players' simulated stakes and create the game in one PostgreSQL transaction. See [Challenge marketplace rules](../docs/challenge-marketplace.md) for the required transaction and settlement behavior.
+
+**Real-money deposits, withdrawals and cash-out are not implemented and must remain disabled.** The wallet schema enforces `wallet_mode = 'simulated'`.
