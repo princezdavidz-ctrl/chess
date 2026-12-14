@@ -148,6 +148,7 @@ const server = createServer(async (request, response) => {
         return send(response, 403, { error: "NOT_A_PLAYER", message: "Only players in this game may view it." });
       }
       if (game.phase === "completed") await marketplace?.settleGameIfChallenge(game.id, Number(process.env.PLATFORM_COMMISSION_BPS ?? 0));
+      if (game.phase === "completed") await marketplace?.settleGameIfChallenge(game.id, Number(process.env.PLATFORM_COMMISSION_BPS ?? 0));
       return send(response, 200, game);
     }
     if (request.method === "POST" && action) {
@@ -156,13 +157,18 @@ const server = createServer(async (request, response) => {
       if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) {
         return send(response, 400, { error: "INVALID_VERSION", message: "expectedVersion must be a positive integer." });
       }
-      if (action === "moves") return send(response, 200, await games.submitMove({
+      let updated: Awaited<ReturnType<typeof games.getGame>> | undefined;
+      if (action === "moves") updated = await games.submitMove({
         gameId, userId: user.id, expectedVersion,
         move: body.move as { from: string; to: string; promotion?: "q" | "r" | "b" | "n" },
-      }));
-      if (action === "resign") return send(response, 200, await games.resign(gameId, user.id, expectedVersion));
-      if (action === "draw-offers") return send(response, 200, await games.offerDraw(gameId, user.id, expectedVersion));
-      if (action === "draw-acceptance") return send(response, 200, await games.acceptDraw(gameId, user.id, expectedVersion));
+      });
+      else if (action === "resign") updated = await games.resign(gameId, user.id, expectedVersion);
+      else if (action === "draw-offers") updated = await games.offerDraw(gameId, user.id, expectedVersion);
+      else if (action === "draw-acceptance") updated = await games.acceptDraw(gameId, user.id, expectedVersion);
+      if (updated) {
+        if (updated.phase === "completed") await marketplace?.settleGameIfChallenge(updated.id, Number(process.env.PLATFORM_COMMISSION_BPS ?? 0));
+        return send(response, 200, updated);
+      }
     }
     return send(response, 405, { error: "METHOD_NOT_ALLOWED", message: "Method not allowed." });
   } catch (error) {
@@ -252,6 +258,7 @@ io.on("connection", (socket) => {
       if (!/^[a-f0-9-]{36}$/i.test(gameId)) throw new GameServiceError("INVALID_GAME_ID", "A valid gameId is required.");
       if (!socket.rooms.has(roomFor(gameId))) throw new GameServiceError("GAME_ROOM_REQUIRED", "Join this game before sending live actions.");
       const snapshot = await operation(gameId, readVersion(body.expectedVersion), body);
+      if (snapshot.phase === "completed") await marketplace?.settleGameIfChallenge(snapshot.id, Number(process.env.PLATFORM_COMMISSION_BPS ?? 0));
       io.to(roomFor(gameId)).emit("game:state", snapshot);
       ack?.({ ok: true, game: snapshot });
     } catch (error) {
