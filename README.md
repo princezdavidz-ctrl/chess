@@ -65,3 +65,12 @@ The Flutter app now uses a persistent bottom navigation shell for Home, Play, To
 ## Human Quick Play
 
 Rating-based, human-only matchmaking is available through the Quick Play mobile screen. See [Matchmaking](docs/matchmaking.md). Apply migration `0009_human_matchmaking_queue.sql` after the previous migrations before enabling the feature.
+
+
+## Draw claims
+
+Live matches support server-validated current-position threefold-repetition and fifty-move draw claims. See [Draw claims and clock rules](docs/draw-claims-and-clock-rules.md). Apply migration `0010_draw_claims.sql` after the matchmaking migration.
+
+## Authentication UX
+
+The Account tab displays the signed-in player profile and supports sign-out. Authenticated API requests recover expired access tokens through serialized refresh-token rotation. Email OTP, password recovery and account deletion remain pending. See [Authentication UX](docs/authentication-ux.md).
