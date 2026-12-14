@@ -3,7 +3,7 @@ import { ChessJsAdapter } from "../engine/chess-js.adapter";
 import type { ChessColor, ChessMoveInput, ChessMoveRecord } from "../domain/chess-rules-engine";
 
 export type GamePhase = "active" | "completed";
-export type GameResultReason = "checkmate" | "stalemate" | "automatic_draw" | "draw_agreed" | "resignation" | "timeout";
+export type GameResultReason = "checkmate" | "stalemate" | "automatic_draw" | "draw_agreed" | "draw_claim_threefold" | "draw_claim_fifty_move" | "resignation" | "timeout";
 export interface TimeControl { initialTimeMs: number; incrementMs: number; }
 export interface PlayerSeat { userId: string; color: ChessColor; }
 export interface GameClock {
@@ -116,6 +116,27 @@ export class GameSessionService {
     if (!s.drawOfferBy || s.drawOfferBy === userId) throw new GameServiceError("NO_DRAW_OFFER", "There is no draw offer from the other player.");
     this.finish(s, null, "draw_agreed", "draw", now);
     return this.copy(s);
+  }
+
+  claimDraw(gameId: string, userId: string, expectedVersion: number, now = Date.now()): GameSnapshot {
+    const game = this.requireGame(gameId);
+    const s = game.snapshot;
+    this.assertActive(s);
+    this.assertVersion(s, expectedVersion);
+    this.requirePlayer(s, userId);
+    if (this.applyFlagFall(s, now)) {
+      throw new GameServiceError("TIME_EXPIRED", "The active player's clock has expired.");
+    }
+    const status = game.engine.status();
+    if (status.threefoldClaimAvailable) {
+      this.finish(s, null, "draw_claim_threefold", "draw", now);
+      return this.copy(s);
+    }
+    if (status.fiftyMoveClaimAvailable) {
+      this.finish(s, null, "draw_claim_fifty_move", "draw", now);
+      return this.copy(s);
+    }
+    throw new GameServiceError("DRAW_NOT_CLAIMABLE", "Neither the threefold-repetition nor fifty-move draw condition is currently claimable.");
   }
 
   resign(gameId: string, userId: string, expectedVersion: number, now = Date.now()): GameSnapshot {
