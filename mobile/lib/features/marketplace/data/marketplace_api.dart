@@ -22,6 +22,7 @@ class MarketplaceApi {
 
   final http.Client _client;
   final FlutterSecureStorage _storage;
+  Future<bool>? _refreshFuture;
 
   Future<String> _token() async {
     final token = await _storage.read(key: 'access_token');
@@ -49,7 +50,15 @@ class MarketplaceApi {
     }
   }
 
-  Future<bool> _refreshSession() async {
+  Future<bool> _refreshSession() {
+    final activeRefresh = _refreshFuture;
+    if (activeRefresh != null) return activeRefresh;
+    final pending = _performRefresh();
+    _refreshFuture = pending;
+    return pending.whenComplete(() => _refreshFuture = null);
+  }
+
+  Future<bool> _performRefresh() async {
     final refreshToken = await _storage.read(key: 'refresh_token');
     if (refreshToken == null || refreshToken.isEmpty) return false;
     try {
