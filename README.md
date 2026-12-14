@@ -1,6 +1,6 @@
 # Chess Underground
 
-Chess Underground is a Flutter-based online chess competition platform. Players can create or accept human challenges, practise against computer opponents, and compete across Bullet, Blitz, Rapid, and Classical formats.
+Chess Underground is a Flutter-based online chess competition platform. Players can create or accept human challenges, practise locally, use the server-side practice engine (Flutter integration in progress), and compete across Bullet, Blitz, Rapid, and Classical formats.
 
 ## Development safety
 
@@ -51,3 +51,12 @@ Swiss and knockout round generation, authoritative tournament games, and standin
 ## Player tournament experience
 
 The Flutter app includes tournament discovery, registration, rounds, standings and links into assigned live games. See [Player tournament experience](docs/player-tournament-experience.md).
+
+
+## Practice engine
+
+A free server-side chess practice engine endpoint is available at `POST /practice/engine-move`; see [Practice engine](docs/practice-engine.md). The Flutter board adapter and difficulty selector remain to be integrated.
+
+## Main navigation
+
+The Flutter app now uses a persistent bottom navigation shell for Home, Play, Tournaments, Ratings and Account. Quick Play is currently a lobby entry point; rating-based matchmaking is still pending.
