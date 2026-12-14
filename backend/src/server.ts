@@ -293,6 +293,10 @@ const server = createServer(async (request, response) => {
         const body = await readJson(request);
         return send(response,201,{tournament:await tournaments!.create(admin.id,body)});
       }
+      const tournamentFinanceMatch = url.pathname.match(/^\/admin\/tournaments\/([a-f0-9-]+)\/finance$/i);
+      if (tournamentFinanceMatch && request.method === "GET") {
+        return send(response,200,await tournaments!.financialSummary(tournamentFinanceMatch[1]));
+      }
       const adminTournamentDataMatch = url.pathname.match(/^\/admin\/tournaments\/([a-f0-9-]+)\/(rounds|standings)(?:\/(generate))?$/i);
       if (adminTournamentDataMatch) {
         if (!tournamentEngine) return send(response,503,{error:"TOURNAMENT_ENGINE_UNAVAILABLE",message:"Configure PostgreSQL first."});
