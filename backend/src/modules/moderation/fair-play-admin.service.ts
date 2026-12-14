@@ -148,7 +148,7 @@ export class FairPlayAdminService {
 
   async moderationQueue(limit = 50) {
     const safeLimit = Math.max(1,Math.min(100,Math.trunc(Number.isFinite(limit)?limit:50)));
-    const [reports,disputes,signals] = await Promise.all([
+    const [reports,disputes,signals,sanctions] = await Promise.all([
       this.pool.query(
         `SELECT r.id,r.game_id,r.category,r.details,r.status,r.created_at,
            reporter.id AS reporter_id,reporter.username_normalized AS reporter_username,
@@ -166,8 +166,14 @@ export class FairPlayAdminService {
            u.username_normalized AS player_username
          FROM fair_play_signals s JOIN app_users u ON u.id=s.player_user_id
          WHERE s.status IN ('unreviewed','reviewing') ORDER BY s.created_at ASC LIMIT $1`,[safeLimit]),
+      this.pool.query(
+        `SELECT s.id,s.player_user_id,s.sanction_type,s.reason,s.starts_at,s.expires_at,
+           u.username_normalized AS player_username
+         FROM player_sanctions s JOIN app_users u ON u.id=s.player_user_id
+         WHERE s.revoked_at IS NULL AND (s.expires_at IS NULL OR s.expires_at>now())
+         ORDER BY s.created_at DESC LIMIT $1`,[safeLimit]),
     ]);
-    return {reports:reports.rows,disputes:disputes.rows,signals:signals.rows};
+    return {reports:reports.rows,disputes:disputes.rows,signals:signals.rows,sanctions:sanctions.rows};
   }
 
   async reviewReport(adminId: string, reportId: string, statusInput: unknown, noteInput: unknown) {
