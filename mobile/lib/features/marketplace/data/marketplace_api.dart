@@ -55,6 +55,13 @@ class MarketplaceApi {
           body: jsonEncode(body ?? <String, dynamic>{}),
         );
         break;
+      case 'PATCH':
+        response = await _client.patch(
+          uri,
+          headers: headers,
+          body: jsonEncode(body ?? <String, dynamic>{}),
+        );
+        break;
       default:
         throw MarketplaceApiException('Unsupported request method.');
     }
@@ -180,6 +187,49 @@ class MarketplaceApi {
 
   Future<Map<String, dynamic>> matchReplay(String gameId) =>
       _request('GET', '/games/$gameId/replay');
+
+  Future<void> reportGame(String gameId, String category, String details) async {
+    await _request('POST', '/games/$gameId/reports', body: {
+      'category': category, 'details': details,
+    });
+  }
+
+  Future<void> disputeGame(String gameId, String category, String details) async {
+    await _request('POST', '/games/$gameId/disputes', body: {
+      'category': category, 'details': details,
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> mySanctions() async {
+    final result = await _request('GET', '/moderation/me');
+    return (result['sanctions'] as List<dynamic>? ?? const [])
+        .cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> moderationQueue() =>
+      _request('GET', '/admin/moderation/queue?limit=50');
+
+  Future<void> reviewReport(String id, String status, String note) async {
+    await _request('PATCH', '/admin/reports/$id', body: {'status': status, 'note': note});
+  }
+
+  Future<void> reviewDispute(String id, String status, String note) async {
+    await _request('PATCH', '/admin/disputes/$id', body: {'status': status, 'note': note});
+  }
+
+  Future<void> reviewSignal(String id, String status, String note) async {
+    await _request('PATCH', '/admin/signals/$id', body: {'status': status, 'note': note});
+  }
+
+  Future<void> issueSanction(String playerId, String type, String reason, {int? durationHours}) async {
+    await _request('POST', '/admin/players/$playerId/sanctions', body: {
+      'type': type, 'reason': reason, if (durationHours != null) 'durationHours': durationHours,
+    });
+  }
+
+  Future<void> revokeSanction(String id, String note) async {
+    await _request('POST', '/admin/sanctions/$id/revoke', body: {'note': note});
+  }
 
   void dispose() => _client.close();
 }
