@@ -6,6 +6,8 @@ import 'features/chess_game/presentation/chess_practice_screen.dart';
 import 'features/auth/presentation/player_auth_screen.dart';
 import 'features/marketplace/presentation/marketplace_screen.dart';
 import 'features/ratings/presentation/competitive_stats_screen.dart';
+import 'features/moderation/presentation/admin_moderation_screen.dart';
+import 'features/moderation/presentation/player_moderation_status_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -107,9 +109,25 @@ class FoundationScreen extends StatelessWidget {
                   icon: const Icon(Icons.leaderboard_outlined),
                   label: const Text('Ratings & leaderboards'),
                 ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const PlayerModerationStatusScreen()),
+                  ),
+                  icon: const Icon(Icons.verified_user_outlined),
+                  label: const Text('Fair-play status'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const AdminModerationScreen()),
+                  ),
+                  icon: const Icon(Icons.admin_panel_settings_outlined),
+                  label: const Text('Competition administration'),
+                ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Practice preview only · No stakes or online matches',
+                  'Practice is free · Match credits are simulated only',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.white54, fontSize: 12),
                 ),
