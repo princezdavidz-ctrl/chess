@@ -8,6 +8,7 @@ import { RatingService } from "./modules/ratings/rating.service";
 import { ProfileReplayService } from "./modules/profiles/profile-replay.service";
 import { FairPlayAdminService, ModerationError } from "./modules/moderation/fair-play-admin.service";
 import { TournamentError, TournamentService } from "./modules/tournaments/tournament.service";
+import { TournamentEngineService } from "./modules/tournaments/tournament-engine.service";
 
 const port = Number(process.env.PORT ?? 3000);
 const databaseUrl = process.env.DATABASE_URL;
@@ -28,12 +29,14 @@ const ratings = authPool ? new RatingService(authPool) : null;
 const profileReplay = authPool ? new ProfileReplayService(authPool) : null;
 const moderation = authPool ? new FairPlayAdminService(authPool) : null;
 const tournaments = authPool ? new TournamentService(authPool) : null;
+const tournamentEngine = authPool ? new TournamentEngineService(authPool) : null;
 
 async function processCompletedChallengeGame(gameId: string): Promise<void> {
   if (!marketplace || !ratings) return;
   await marketplace.settleGameIfChallenge(gameId, Number(process.env.PLATFORM_COMMISSION_BPS ?? 0));
   await ratings.recordCompletedChallengeGame(gameId);
   await moderation?.analyzeCompletedGame(gameId);
+  await tournamentEngine?.refreshRoundCompletion(gameId);
 }
 
 async function readJson(request: import("node:http").IncomingMessage): Promise<Record<string, unknown>> {
@@ -189,6 +192,14 @@ const server = createServer(async (request, response) => {
       if (!tournaments) return send(response,503,{error:"TOURNAMENTS_UNAVAILABLE",message:"Configure PostgreSQL first."});
       return send(response,200,{tournaments:await tournaments.list(false)});
     }
+    const publicTournamentDataMatch = url.pathname.match(/^\/tournaments\/([a-f0-9-]+)\/(rounds|standings)$/i);
+    if (publicTournamentDataMatch && request.method === "GET") {
+      requireAuth(request);
+      if (!tournamentEngine) return send(response,503,{error:"TOURNAMENT_ENGINE_UNAVAILABLE",message:"Configure PostgreSQL first."});
+      if (publicTournamentDataMatch[2] === "rounds") return send(response,200,{rounds:await tournamentEngine.listRounds(publicTournamentDataMatch[1])});
+      return send(response,200,{standings:await tournamentEngine.standings(publicTournamentDataMatch[1])});
+    }
+
     const tournamentMatch = url.pathname.match(/^\/tournaments\/([a-f0-9-]+)(?:\/(register|withdraw))?$/i);
     if (tournamentMatch) {
       if (!tournaments) return send(response,503,{error:"TOURNAMENTS_UNAVAILABLE",message:"Configure PostgreSQL first."});
@@ -216,6 +227,14 @@ const server = createServer(async (request, response) => {
         const body = await readJson(request);
         return send(response,201,{tournament:await tournaments!.create(admin.id,body)});
       }
+      const adminTournamentDataMatch = url.pathname.match(/^\/admin\/tournaments\/([a-f0-9-]+)\/(rounds|standings)(?:\/(generate))?$/i);
+      if (adminTournamentDataMatch) {
+        if (!tournamentEngine) return send(response,503,{error:"TOURNAMENT_ENGINE_UNAVAILABLE",message:"Configure PostgreSQL first."});
+        const id=adminTournamentDataMatch[1], section=adminTournamentDataMatch[2], action=adminTournamentDataMatch[3];
+        if (section === "rounds" && action === "generate" && request.method === "POST") return send(response,201,await tournamentEngine.generateNextRound(admin.id,id));
+        if (section === "rounds" && !action && request.method === "GET") return send(response,200,{rounds:await tournamentEngine.listRounds(id)});
+        if (section === "standings" && !action && request.method === "GET") return send(response,200,{standings:await tournamentEngine.standings(id)});
+      }
       const adminTournamentMatch = url.pathname.match(/^\/admin\/tournaments\/([a-f0-9-]+)(?:\/(roster|status|players\/([a-f0-9-]+)))?$/i);
       if (adminTournamentMatch) {
         const tournamentId = adminTournamentMatch[1];
@@ -229,7 +248,12 @@ const server = createServer(async (request, response) => {
         }
         if (request.method === "PATCH" && action === "status") {
           const body = await readJson(request);
-          return send(response,200,{tournament:await tournaments!.setStatus(admin.id,tournamentId,body.status)});
+          const tournament = await tournaments!.setStatus(admin.id,tournamentId,body.status);
+          if (body.status === "in_progress" && tournamentEngine) {
+            const round = await tournamentEngine.generateNextRound(admin.id,tournamentId);
+            return send(response,200,{tournament, ...round});
+          }
+          return send(response,200,{tournament});
         }
         if (request.method === "PATCH" && action?.startsWith("players/")) {
           const body = await readJson(request);
