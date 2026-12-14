@@ -82,7 +82,7 @@ export class FairPlayAdminService {
   async analyzeCompletedGame(gameId: string): Promise<void> {
     const game = await this.pool.query<{white_id:string;black_id:string}>(
       `SELECT w.user_id AS white_id,b.user_id AS black_id
-       FROM chess_games g JOIN chess_game_players w ON w.game_id=g.id AND w.color='w'
+       FROM chess_games g JOIN chess_challenges c ON c.accepted_game_id=g.id AND c.status='matched'\n       JOIN chess_game_players w ON w.game_id=g.id AND w.color='w'
        JOIN chess_game_players b ON b.game_id=g.id AND b.color='b'
        WHERE g.id=$1 AND g.status='completed'`,[gameId]);
     const players = game.rows[0];
@@ -211,6 +211,33 @@ export class FairPlayAdminService {
       "INSERT INTO moderation_action_log(admin_user_id,target_user_id,action_type,details) VALUES($1,$2,'issue_sanction',$3::jsonb)",
       [adminId,targetId,JSON.stringify({sanctionId:result.rows[0].id,type,reason,durationHours})]);
     return result.rows[0];
+  }
+
+  async reviewSignal(adminId: string, signalId: string, statusInput: unknown, noteInput: unknown) {
+    const status = String(statusInput ?? "");
+    if (!["reviewing","cleared","actioned"].includes(status)) throw new ModerationError("INVALID_STATUS","Invalid fair-play review status.");
+    const note = textField(noteInput,5,1000,"Review note");
+    const result = await this.pool.query(
+      `UPDATE fair_play_signals SET status=$2,reviewed_by=$3,review_note=$4
+       WHERE id=$1 AND status IN ('unreviewed','reviewing') RETURNING id,game_id,player_user_id`,
+      [signalId,status,adminId,note]);
+    if (!result.rows[0]) throw new ModerationError("SIGNAL_NOT_FOUND","Open fair-play signal was not found.");
+    await this.pool.query(
+      "INSERT INTO moderation_action_log(admin_user_id,target_user_id,game_id,action_type,details) VALUES($1,$2,$3,'review_fair_play_signal',$4::jsonb)",
+      [adminId,result.rows[0].player_user_id,result.rows[0].game_id,JSON.stringify({signalId,status,note})]);
+    return {success:true};
+  }
+
+  async revokeSanction(adminId: string, sanctionId: string, noteInput: unknown) {
+    const note = textField(noteInput,5,1000,"Revocation note");
+    const result = await this.pool.query(
+      `UPDATE player_sanctions SET revoked_at=now(),revoked_by=$2
+       WHERE id=$1 AND revoked_at IS NULL RETURNING player_user_id`,[sanctionId,adminId]);
+    if (!result.rows[0]) throw new ModerationError("SANCTION_NOT_FOUND","Active sanction was not found.");
+    await this.pool.query(
+      "INSERT INTO moderation_action_log(admin_user_id,target_user_id,action_type,details) VALUES($1,$2,'revoke_sanction',$3::jsonb)",
+      [adminId,result.rows[0].player_user_id,JSON.stringify({sanctionId,note})]);
+    return {success:true};
   }
 
   async getMySanctions(userId: string) {
