@@ -103,7 +103,7 @@ export class PersistentGameSessionService {
     for (const game of active) {
       refreshed.push(await this.getGame(game.id));
     }
-    return refreshed.filter((game) => game.phase === "active");
+    return refreshed;
   }
 
   private async load(id: string): Promise<GameSnapshot> {
