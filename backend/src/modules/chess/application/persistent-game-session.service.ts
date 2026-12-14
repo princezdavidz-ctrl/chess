@@ -89,6 +89,27 @@ export class PersistentGameSessionService {
     await this.persist(s, expectedVersion); return structuredClone(s);
   }
 
+  async claimDraw(gameId: string, userId: string, expectedVersion: number, now = Date.now()): Promise<GameSnapshot> {
+    const s = await this.load(gameId);
+    this.assertActive(s);
+    this.assertVersion(s, expectedVersion);
+    this.requirePlayer(s, userId);
+    if (this.applyFlagFall(s, now)) {
+      await this.persist(s, expectedVersion);
+      throw new GameServiceError("TIME_EXPIRED", "The active player's clock has expired.");
+    }
+    const status = this.rebuildEngine(s).status();
+    if (status.threefoldClaimAvailable) {
+      this.finish(s, null, "draw_claim_threefold", "draw", now);
+    } else if (status.fiftyMoveClaimAvailable) {
+      this.finish(s, null, "draw_claim_fifty_move", "draw", now);
+    } else {
+      throw new GameServiceError("DRAW_NOT_CLAIMABLE", "Neither the threefold-repetition nor fifty-move draw condition is currently claimable.");
+    }
+    await this.persist(s, expectedVersion);
+    return structuredClone(s);
+  }
+
   async resign(gameId: string, userId: string, expectedVersion: number, now = Date.now()): Promise<GameSnapshot> {
     const s = await this.load(gameId); this.assertActive(s); this.assertVersion(s, expectedVersion);
     this.requirePlayer(s, userId);
