@@ -30,6 +30,15 @@ const viewWallet = (row: { currency_code: string; available_minor: string; reser
 export class MarketplaceService {
   constructor(private readonly pool: Pool) {}
 
+  async ensureWallet(userId: string, currencyCode: string): Promise<WalletView> {
+    const code = currency(currencyCode);
+    await this.pool.query(
+      "INSERT INTO player_wallets(user_id,currency_code) VALUES($1,$2) ON CONFLICT(user_id,currency_code) DO NOTHING",
+      [userId, code],
+    );
+    return this.getWallet(userId, code);
+  }
+
   async getWallet(userId: string, currencyCode: string): Promise<WalletView> {
     const code = currency(currencyCode);
     const result = await this.pool.query(
