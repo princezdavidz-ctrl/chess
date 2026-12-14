@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../data/marketplace_api.dart';\nimport '../../chess_game/presentation/online_match_screen.dart';
+import '../data/marketplace_api.dart';
+import '../../chess_game/presentation/online_match_screen.dart';
+import '../../chess_game/presentation/online_match_screen.dart';
 
 class MarketplaceScreen extends StatefulWidget {
   const MarketplaceScreen({super.key});
@@ -25,10 +27,12 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     final values = await Future.wait<dynamic>([
       _api.wallet('KES'),
       _api.challenges(),
+      _api.activeGames(),
     ]);
     return _MarketplaceData(
       wallet: values[0] as Map<String, dynamic>,
       challenges: values[1] as List<Map<String, dynamic>>,
+      activeGames: values[2] as List<Map<String, dynamic>>,
     );
   }
 
@@ -248,6 +252,41 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    Text('Your active matches', style: Theme.of(context).textTheme.titleLarge),
+                    Text('${data.activeGames.length}', style: const TextStyle(color: Colors.white54)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (data.activeGames.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text('No active matches. Accepted challenges will appear here.'),
+                  ),
+                ...data.activeGames.map((game) {
+                  final players = game['players'] as List<dynamic>? ?? const [];
+                  final mySeat = players.whereType<Map>().cast<Map>().firstWhere(
+                    (player) => player['userId'] != null,
+                    orElse: () => <String, dynamic>{},
+                  );
+                  final fen = game['fen']?.toString() ?? '';
+                  final turn = fen.contains(' b ') ? 'Black to move' : 'White to move';
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      leading: const Icon(Icons.sports_esports, color: Color(0xFFB98B45)),
+                      title: Text('Match · ${game['id'].toString().substring(0, 8)}'),
+                      subtitle: Text('$turn · Version ${game['version']}'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => OnlineMatchScreen(gameId: game['id'] as String),
+                      )),
+                    ),
+                  );
+                }),
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
                     Text('Open challenges', style: Theme.of(context).textTheme.titleLarge),
                     Text('${data.challenges.length}', style: const TextStyle(color: Colors.white54)),
                   ],
@@ -305,7 +344,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
 }
 
 class _MarketplaceData {
-  const _MarketplaceData({required this.wallet, required this.challenges});
+  const _MarketplaceData({required this.wallet, required this.challenges, required this.activeGames});
   final Map<String, dynamic> wallet;
   final List<Map<String, dynamic>> challenges;
+  final List<Map<String, dynamic>> activeGames;
 }
