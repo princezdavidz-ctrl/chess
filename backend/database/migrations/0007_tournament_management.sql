@@ -44,3 +44,14 @@ CREATE TABLE IF NOT EXISTS tournament_admin_audit (
 );
 CREATE INDEX IF NOT EXISTS tournament_admin_audit_tournament_idx
   ON tournament_admin_audit(tournament_id,created_at DESC);
+
+CREATE OR REPLACE FUNCTION prevent_tournament_audit_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'tournament_admin_audit records are immutable';
+END;
+$$;
+DROP TRIGGER IF EXISTS tournament_admin_audit_immutable ON tournament_admin_audit;
+CREATE TRIGGER tournament_admin_audit_immutable
+BEFORE UPDATE OR DELETE ON tournament_admin_audit
+FOR EACH ROW EXECUTE FUNCTION prevent_tournament_audit_mutation();
