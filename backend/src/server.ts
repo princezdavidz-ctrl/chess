@@ -147,6 +147,7 @@ const server = createServer(async (request, response) => {
       if (!game.players.some((player) => player.userId === user.id)) {
         return send(response, 403, { error: "NOT_A_PLAYER", message: "Only players in this game may view it." });
       }
+      if (game.phase === "completed") await marketplace?.settleGameIfChallenge(game.id, Number(process.env.PLATFORM_COMMISSION_BPS ?? 0));
       return send(response, 200, game);
     }
     if (request.method === "POST" && action) {
