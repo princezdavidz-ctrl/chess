@@ -5,6 +5,7 @@ import { MarketplaceError, MarketplaceService } from "./modules/marketplace/mark
 import { AuthError, AuthService } from "./modules/auth";
 import { GameServiceError, GameSessionService, PersistentGameSessionService, PostgresGameRepository } from "./modules/chess";
 import { RatingService } from "./modules/ratings/rating.service";
+import { ProfileReplayService } from "./modules/profiles/profile-replay.service";
 
 const port = Number(process.env.PORT ?? 3000);
 const databaseUrl = process.env.DATABASE_URL;
@@ -22,6 +23,7 @@ if (databaseUrl && (!authSecret || authSecret.length < 32)) {
 const auth = authPool && authSecret ? new AuthService(authPool, authSecret) : null;
 const marketplace = authPool ? new MarketplaceService(authPool) : null;
 const ratings = authPool ? new RatingService(authPool) : null;
+const profileReplay = authPool ? new ProfileReplayService(authPool) : null;
 
 async function processCompletedChallengeGame(gameId: string): Promise<void> {
   if (!marketplace || !ratings) return;
@@ -136,6 +138,24 @@ const server = createServer(async (request, response) => {
         }
       }
       return send(response, 404, { error: "NOT_FOUND", message: "Marketplace route not found." });
+    }
+
+    const publicProfileMatch = url.pathname.match(/^\\/players\\/([a-f0-9-]+)\\/profile$/i);
+    if (publicProfileMatch && request.method === "GET") {
+      requireAuth(request);
+      if (!profileReplay) return send(response, 503, { error: "PROFILES_UNAVAILABLE", message: "Configure PostgreSQL first." });
+      const profile = await profileReplay.getPublicProfile(publicProfileMatch[1]);
+      if (!profile) return send(response, 404, { error: "PLAYER_NOT_FOUND", message: "Player profile not found." });
+      return send(response, 200, profile);
+    }
+
+    const replayMatch = url.pathname.match(/^\\/games\\/([a-f0-9-]+)\\/replay$/i);
+    if (replayMatch && request.method === "GET") {
+      requireAuth(request);
+      if (!profileReplay) return send(response, 503, { error: "REPLAY_UNAVAILABLE", message: "Configure PostgreSQL first." });
+      const replay = await profileReplay.getCompletedChallengeReplay(replayMatch[1]);
+      if (!replay) return send(response, 404, { error: "REPLAY_NOT_FOUND", message: "Completed challenge replay not found." });
+      return send(response, 200, replay);
     }
 
     if (url.pathname === "/ratings/me" && request.method === "GET") {
