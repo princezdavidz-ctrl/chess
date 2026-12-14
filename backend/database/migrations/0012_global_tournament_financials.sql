@@ -11,6 +11,8 @@ ALTER TABLE chess_tournaments
   ADD COLUMN IF NOT EXISTS prize_status TEXT NOT NULL DEFAULT 'not_configured',
   ADD COLUMN IF NOT EXISTS winner_user_id UUID REFERENCES app_users(id) ON DELETE RESTRICT;
 
+UPDATE chess_tournaments SET entry_mode=CASE WHEN entry_fee_minor>0 THEN 'paid' ELSE 'free' END;
+
 ALTER TABLE chess_tournaments
   DROP CONSTRAINT IF EXISTS chess_tournaments_visibility_check,
   ADD CONSTRAINT chess_tournaments_visibility_check CHECK (visibility IN ('global','private')),
