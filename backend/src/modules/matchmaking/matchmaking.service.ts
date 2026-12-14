@@ -91,7 +91,7 @@ export class MatchmakingService {
            AND initial_time_ms=$3 AND increment_ms=$4
            AND rating_at_join BETWEEN $5 AND $6
          ORDER BY abs(rating_at_join-$7),created_at ASC
-         FOR UPDATE SKIP LOCKED LIMIT 1`,
+         LIMIT 1 FOR UPDATE SKIP LOCKED`,
         [userId, category, input.initialTimeMs, input.incrementMs,
           Math.max(0, targetRating - 200), targetRating + 200, targetRating],
       );
