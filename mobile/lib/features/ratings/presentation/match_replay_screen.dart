@@ -33,7 +33,7 @@ class _MatchReplayScreenState extends State<MatchReplayScreen> {
   }
 
   void _step(int next, int total) {
-    setState(() => _ply = next.clamp(0, total));
+    setState(() => _ply = next.clamp(0, total).toInt());
   }
 
   @override
