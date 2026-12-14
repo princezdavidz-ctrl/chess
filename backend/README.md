@@ -142,6 +142,7 @@ This is a schema foundation only. It does not issue credits or yet expose challe
 Apply migrations 0001–0004 in order. Migration 0003 adds simulated wallets, immutable ledger entries, challenges and stake reservations. Migration 0004 adds the immutable simulated platform-fee ledger.
 
 Authenticated routes:
+- `POST /wallet/:currencyCode` — create the signed-in player's simulated wallet if it does not exist yet.
 - `GET /wallet/:currencyCode` — read the signed-in player's wallet for a three-letter currency code.
 - `POST /wallet/development-credits` — development-only credit issuance. Body: `{ "currencyCode": "KES", "amountMinor": 100000 }`. This is disabled unless `NODE_ENV` is not `production` and `ALLOW_DEVELOPMENT_CREDITS=true`.
 - `GET /challenges` — list open challenges from other players.
