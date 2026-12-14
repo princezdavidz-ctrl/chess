@@ -132,6 +132,45 @@ The migration adds:
 - open/matched/cancelled/expired chess challenges;
 - per-player stake reservation records.
 
-This is a schema foundation only. It does not issue credits or yet expose challenge/wallet endpoints. Challenge acceptance must reserve both players' simulated stakes and create the game in one PostgreSQL transaction. See [Challenge marketplace rules](../docs/challenge-marketplace.md) for the required transaction and settlement behavior.
+The migration provides the persistence foundation for the implemented wallet and challenge services. Development credits are issued only through a guarded development endpoint. Challenge acceptance reserves both players' simulated stakes and creates the game in one PostgreSQL transaction. See [Challenge marketplace rules](../docs/challenge-marketplace.md) for the transaction and settlement behavior.
 
 **Real-money deposits, withdrawals and cash-out are not implemented and must remain disabled.** The wallet schema enforces `wallet_mode = 'simulated'`.
+
+
+## Challenge and simulated wallet API
+
+Apply migrations 0001–0004 in order. Migration 0003 adds simulated wallets, immutable ledger entries, challenges and stake reservations. Migration 0004 adds the immutable simulated platform-fee ledger.
+
+Authenticated routes:
+- `POST /wallet/:currencyCode` — create the signed-in player's simulated wallet if it does not exist yet.
+- `GET /wallet/:currencyCode` — read the signed-in player's wallet for a three-letter currency code.
+- `POST /wallet/development-credits` — development-only credit issuance. Body: `{ "currencyCode": "KES", "amountMinor": 100000 }`. This is disabled unless `NODE_ENV` is not `production` and `ALLOW_DEVELOPMENT_CREDITS=true`.
+- `GET /challenges` — list open challenges from other players.
+- `POST /challenges` — create a challenge. Body: `{ "stakeMinor": 1000, "currencyCode": "KES", "initialTimeMs": 300000, "incrementMs": 0, "expiresInMinutes": 60 }`.
+- `POST /challenges/:id/accept` — atomically reserve both simulated stakes and create the game.
+- `POST /challenges/:id/cancel` — cancel the creator's open challenge.
+
+On authoritative match completion, the API settles associated challenge reservations. Draws refund each original stake in full and charge no commission. Wins credit the winner with the pot less `PLATFORM_COMMISSION_BPS` (basis points, default 0; maximum 2000). The fee is recorded in the immutable simulated platform-fee ledger. Set a disclosed commission only after the product's fee policy is finalized.
+
+Example development environment:
+```env
+DATABASE_URL=postgresql://...
+AUTH_ACCESS_SECRET=<random-secret-at-least-32-characters>
+PGSSL=true
+ALLOW_DEVELOPMENT_CREDITS=true
+PLATFORM_COMMISSION_BPS=0
+```
+
+**Important:** development credits have no cash value and cannot be deposited, withdrawn, transferred out or redeemed. Do not enable development-credit issuance in production. This implementation is not a legal or licensing approval for real-money contests.
+
+
+## Flutter client configuration
+
+The mobile app now has a player sign-in/registration screen and an initial KES challenge marketplace screen. The client stores access and refresh tokens using Flutter Secure Storage.
+
+Set the API origin at build time:
+```bash
+flutter pub get
+flutter run --dart-define=CHESS_API_URL=http://10.0.2.2:3000
+```
+Use the appropriate reachable API host for a physical device or iOS simulator; `10.0.2.2` is the Android emulator host alias. The marketplace currently displays KES challenges only. Additional currencies and OTP verification remain follow-up work.

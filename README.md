@@ -38,3 +38,12 @@ Chess Underground is a Flutter-based online chess competition platform. Players 
 8. Integration verification and merge.
 
 See [Architecture](docs/architecture.md) and [Chess engine integration plan](docs/chess-engine-integration.md).
+
+
+## Tournament CRM
+
+The organizer console is in [`crm/index.html`](crm/index.html). Setup, admin provisioning, API routes and current boundaries are documented in [`docs/tournament-crm.md`](docs/tournament-crm.md). Database migration: `backend/database/migrations/0007_tournament_management.sql`.
+
+## Tournament engine
+
+Swiss and knockout round generation, authoritative tournament games, and standings are implemented in [`backend/src/modules/tournaments/tournament-engine.service.ts`](backend/src/modules/tournaments/tournament-engine.service.ts). Organizer controls are in the Tournament CRM. Apply database migrations `0001` through `0008` in order; see [`docs/tournament-engine.md`](docs/tournament-engine.md) and [`docs/tournament-crm.md`](docs/tournament-crm.md).

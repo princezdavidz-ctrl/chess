@@ -127,6 +127,16 @@ export class GameSessionService {
     return this.copy(s);
   }
 
+  listActiveForUser(userId: string, limit = 50): GameSnapshot[] {
+    const safeLimit = Math.max(1, Math.min(100, Math.trunc(Number.isFinite(limit) ? limit : 50)));
+    return [...this.games.values()]
+      .map((entry) => entry.snapshot)
+      .filter((snapshot) => snapshot.phase === "active" && snapshot.players.some((player) => player.userId === userId))
+      .sort((a, b) => (b.clock.lastStartedAt ?? 0) - (a.clock.lastStartedAt ?? 0))
+      .slice(0, safeLimit)
+      .map((snapshot) => this.copy(snapshot));
+  }
+
   private requireGame(id: string) {
     const game = this.games.get(id);
     if (!game) throw new GameServiceError("GAME_NOT_FOUND", "Game does not exist.");

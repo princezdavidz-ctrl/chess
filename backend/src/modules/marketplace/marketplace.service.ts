@@ -30,6 +30,15 @@ const viewWallet = (row: { currency_code: string; available_minor: string; reser
 export class MarketplaceService {
   constructor(private readonly pool: Pool) {}
 
+  async ensureWallet(userId: string, currencyCode: string): Promise<WalletView> {
+    const code = currency(currencyCode);
+    await this.pool.query(
+      "INSERT INTO player_wallets(user_id,currency_code) VALUES($1,$2) ON CONFLICT(user_id,currency_code) DO NOTHING",
+      [userId, code],
+    );
+    return this.getWallet(userId, code);
+  }
+
   async getWallet(userId: string, currencyCode: string): Promise<WalletView> {
     const code = currency(currencyCode);
     const result = await this.pool.query(
@@ -99,7 +108,7 @@ export class MarketplaceService {
     finally { client.release(); }
   }
 
-  async listChallenges(userId: string, limit = 50): Promise<ChallengeView[]> {
+  async listChallenges(userId: string, limit = 50, currencyCode = 'KES'): Promise<ChallengeView[]> {
     const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
     const result = await this.pool.query(
       `UPDATE chess_challenges SET status='expired',updated_at=now()
@@ -107,8 +116,8 @@ export class MarketplaceService {
     void result;
     const rows = await this.pool.query(
       `SELECT id,creator_user_id,stake_minor,currency_code,initial_time_ms,increment_ms,status,expires_at
-       FROM chess_challenges WHERE status='open' AND creator_user_id<>$1 AND expires_at>now()
-       ORDER BY created_at DESC LIMIT $2`, [userId,safeLimit]);
+       FROM chess_challenges WHERE status='open' AND creator_user_id<>$1 AND expires_at>now() AND currency_code=$3
+       ORDER BY created_at DESC LIMIT $2`, [userId,safeLimit,currency(currencyCode)]);
     return rows.rows.map((r) => ({
       id:r.id, creatorUserId:r.creator_user_id, stakeMinor:Number(r.stake_minor),
       currencyCode:r.currency_code.trim(), initialTimeMs:Number(r.initial_time_ms),
@@ -262,7 +271,14 @@ export class MarketplaceService {
 
   async settleGameIfChallenge(gameId: string, commissionBps = 0): Promise<void> {
     const found = await this.pool.query<{ id:string }>(
-      "SELECT id FROM chess_challenges WHERE accepted_game_id=$1 AND status='matched' LIMIT 1", [gameId]);
+      `SELECT c.id FROM chess_challenges c
+       WHERE c.accepted_game_id=$1 AND c.status='matched'
+         AND EXISTS (
+           SELECT 1 FROM challenge_stake_reservations r
+           WHERE r.challenge_id=c.id AND r.status='reserved'
+         )
+       LIMIT 1`, [gameId]);
+    // A completed settlement has no reserved rows left; repeated game reads are safe.
     if (found.rows[0]) await this.settleCompletedChallenge(found.rows[0].id, commissionBps);
   }
 }

@@ -97,6 +97,15 @@ export class PersistentGameSessionService {
     await this.persist(s, expectedVersion); return structuredClone(s);
   }
 
+  async listActiveForUser(userId: string, limit = 50): Promise<GameSnapshot[]> {
+    const active = await this.repository.listActiveForUser(userId, limit);
+    const refreshed: GameSnapshot[] = [];
+    for (const game of active) {
+      refreshed.push(await this.getGame(game.id));
+    }
+    return refreshed;
+  }
+
   private async load(id: string): Promise<GameSnapshot> {
     const snapshot = await this.repository.findById(id);
     if (!snapshot) throw new GameServiceError("GAME_NOT_FOUND", "Game does not exist.");
