@@ -48,6 +48,7 @@ class _TournamentScreenState extends State<TournamentScreen>{
             _Meta(icon:Icons.calendar_today,label:'Starts '+_date(t['starts_at'])),
             _Meta(icon:Icons.event_available,label:'Ends '+_date(t['ends_at'])+' · '+_duration(t['starts_at'],t['ends_at'])),
             _Meta(icon:Icons.public,label:t['visibility']=='global'?'Global tournament':'Private tournament'),
+            if(t['timezone']!=null)_Meta(icon:Icons.schedule,label:'Organizer timezone · '+t['timezone'].toString()),
             _Meta(icon:Icons.confirmation_number_outlined,label:t['entry_mode']=='paid'?'Entry '+(((t['entry_fee_minor'] as num?)?.toInt()??0)/100).toStringAsFixed(2)+' '+(t['currency_code']??''):'Free entry'),
             _Meta(icon:Icons.emoji_events_outlined,label:'Prize '+(((t['prize_pool_minor'] as num?)?.toInt()??0)/100).toStringAsFixed(2)+' '+(t['currency_code']??'')),
             if(t['winner_name']!=null)_Meta(icon:Icons.workspace_premium,label:'Winner '+t['winner_name'].toString()+' · prize payout pending approval'),
