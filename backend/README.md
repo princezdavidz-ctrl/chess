@@ -174,3 +174,16 @@ flutter pub get
 flutter run --dart-define=CHESS_API_URL=http://10.0.2.2:3000
 ```
 Use the appropriate reachable API host for a physical device or iOS simulator; `10.0.2.2` is the Android emulator host alias. The marketplace currently displays KES challenges only. Additional currencies and OTP verification remain follow-up work.
+
+
+## Daraja M-Pesa sandbox (STK Push)
+
+Migration: `database/migrations/0011_mpesa_sandbox_payment_intents.sql`.
+
+The backend includes an isolated Daraja sandbox adapter. Configure `DARAJA_ENV=sandbox`, `DARAJA_ENABLED=true`, `DARAJA_CONSUMER_KEY`, `DARAJA_CONSUMER_SECRET`, `DARAJA_SHORTCODE`, `DARAJA_PASSKEY`, and an HTTPS `DARAJA_CALLBACK_URL` using the sandbox credentials from the Safaricom developer portal.
+
+- `POST /payments/mpesa/stk` — authenticated STK Push request; body contains `phoneNumber` and whole-number `amountKes`.
+- `GET /payments/:paymentId` — authenticated status lookup belonging to the signed-in user.
+- `POST /payments/mpesa/callback` — Daraja callback receiver.
+
+Apply migration 0011 after 0010. This sandbox integration writes payment-intent records only. It never credits simulated wallets, creates stake funds, or enables withdrawals. No live Daraja host is implemented. Do not put credentials in GitHub or client code.
