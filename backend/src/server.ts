@@ -10,6 +10,7 @@ import { FairPlayAdminService, ModerationError } from "./modules/moderation/fair
 import { TournamentError, TournamentService } from "./modules/tournaments/tournament.service";
 import { TournamentEngineService } from "./modules/tournaments/tournament-engine.service";
 import { PracticeEngineService } from "./modules/chess/practice-engine.service";
+import { MatchmakingService, MatchmakingError } from "./modules/matchmaking/matchmaking.service";
 
 const port = Number(process.env.PORT ?? 3000);
 const databaseUrl = process.env.DATABASE_URL;
@@ -32,6 +33,7 @@ const moderation = authPool ? new FairPlayAdminService(authPool) : null;
 const tournaments = authPool ? new TournamentService(authPool) : null;
 const tournamentEngine = authPool ? new TournamentEngineService(authPool) : null;
 const practiceEngine = new PracticeEngineService();
+const matchmaking = authPool ? new MatchmakingService(authPool, (input) => games.createGame(input)) : null;
 
 async function processCompletedChallengeGame(gameId: string): Promise<void> {
   if (!marketplace || !ratings) return;
@@ -99,6 +101,26 @@ const server = createServer(async (request, response) => {
         realMoneyEnabled: false, persistence: databaseUrl ? "postgresql" : "in-memory",
         authentication: auth ? "enabled" : "unavailable_without_database",
       });
+    }
+
+    if (url.pathname.startsWith("/matchmaking")) {
+      const user = requireAuth(request);
+      if (!matchmaking) return send(response, 503, { error: "MATCHMAKING_UNAVAILABLE", message: "Configure PostgreSQL first." });
+      if (request.method === "POST" && url.pathname === "/matchmaking/join") {
+        await moderation?.assertCanPlay(user.id);
+        const body = await readJson(request);
+        return send(response, 200, await matchmaking.join(user.id, {
+          initialTimeMs: Number(body.initialTimeMs),
+          incrementMs: Number(body.incrementMs ?? 0),
+        }));
+      }
+      if (request.method === "GET" && url.pathname === "/matchmaking/status") {
+        return send(response, 200, await matchmaking.status(user.id));
+      }
+      if (request.method === "POST" && url.pathname === "/matchmaking/cancel") {
+        return send(response, 200, await matchmaking.cancel(user.id));
+      }
+      return send(response, 404, { error: "NOT_FOUND", message: "Matchmaking route not found." });
     }
 
     if (url.pathname === "/practice/engine-move" && request.method === "POST") {
@@ -415,6 +437,10 @@ const server = createServer(async (request, response) => {
     }
     return send(response, 405, { error: "METHOD_NOT_ALLOWED", message: "Method not allowed." });
   } catch (error) {
+    if (error instanceof MatchmakingError) {
+      const status = error.code === "QUEUE_NOT_CANCELLABLE" ? 409 : 400;
+      return send(response, status, { error: error.code, message: error.message });
+    }
     if (error instanceof TournamentError) {
       const status = error.code.endsWith("_NOT_FOUND") ? 404 : error.code === "TOURNAMENT_FULL" || error.code === "ALREADY_REGISTERED" ? 409 : 400;
       return send(response,status,{error:error.code,message:error.message});
