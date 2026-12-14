@@ -47,3 +47,7 @@ The organizer console is in [`crm/index.html`](crm/index.html). Setup, admin pro
 ## Tournament engine
 
 Swiss and knockout round generation, authoritative tournament games, and standings are implemented in [`backend/src/modules/tournaments/tournament-engine.service.ts`](backend/src/modules/tournaments/tournament-engine.service.ts). Organizer controls are in the Tournament CRM. Apply database migrations `0001` through `0008` in order; see [`docs/tournament-engine.md`](docs/tournament-engine.md) and [`docs/tournament-crm.md`](docs/tournament-crm.md).
+
+## Player tournament experience
+
+The Flutter app includes tournament discovery, registration, rounds, standings and links into assigned live games. See [Player tournament experience](docs/player-tournament-experience.md).
