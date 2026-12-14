@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'features/chess_game/presentation/chess_practice_screen.dart';
 import 'features/auth/presentation/player_auth_screen.dart';
 import 'features/marketplace/presentation/marketplace_screen.dart';
+import 'features/ratings/presentation/competitive_stats_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -97,6 +98,14 @@ class FoundationScreen extends StatelessWidget {
                   ),
                   icon: const Icon(Icons.emoji_events_outlined),
                   label: const Text('Open challenge marketplace'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const CompetitiveStatsScreen()),
+                  ),
+                  icon: const Icon(Icons.leaderboard_outlined),
+                  label: const Text('Ratings & leaderboards'),
                 ),
                 const SizedBox(height: 12),
                 const Text(
