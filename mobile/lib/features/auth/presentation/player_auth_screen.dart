@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../marketplace/data/marketplace_api.dart';
+import '../../marketplace/data/marketplace_api.dart';
 
 class PlayerAuthScreen extends StatefulWidget {
   const PlayerAuthScreen({super.key});
