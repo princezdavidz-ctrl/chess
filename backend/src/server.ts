@@ -62,7 +62,7 @@ const server = createServer(async (request, response) => {
         const body = await readJson(request);
         return send(response, 201, await auth.register({
           email: String(body.email ?? ""), username: String(body.username ?? ""),
-          password: String(body.password ?? ""), displayName: String(body.displayName ?? ""),
+          password: String(body.password ?? ""), displayName: typeof body.displayName === "string" ? body.displayName : undefined,
         }));
       }
       if (request.method === "POST" && url.pathname === "/auth/login") {
