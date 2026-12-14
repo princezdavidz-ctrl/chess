@@ -46,6 +46,8 @@ Amounts are `BIGINT` minor units, never floating point. Wallets are currency-spe
 - Do not create a deposit, withdrawal, cash-out or real-money wallet path from this schema.
 - Do not enable real-money play until Kenyan regulatory classification, licensing, compliant payment/custody arrangements and legal review are complete.
 
-## Migration
+## Implementation status
 
-Apply `database/migrations/0003_challenge_marketplace_simulated_wallet.sql` after migrations 0001 and 0002. This adds schema only; the marketplace API and transactional wallet service are subsequent implementation tasks. No simulated credits are issued by this migration.
+The backend now exposes authenticated wallet and challenge routes. Challenge acceptance, stake reservation and game creation share one PostgreSQL transaction. Completed challenge games trigger settlement through the authoritative game API and Socket.IO path. Development credit issuance is disabled unless `ALLOW_DEVELOPMENT_CREDITS=true` and `NODE_ENV` is not `production`.
+
+Apply migrations `0001` through `0004` in order. Migration 0003 adds the simulated wallet and challenge tables; migration 0004 adds the immutable simulated platform-fee ledger. The Flutter client currently supports KES marketplace browsing and challenge creation/acceptance. OTP verification, expanded currency selection, dispute handling and production hardening remain outstanding.
