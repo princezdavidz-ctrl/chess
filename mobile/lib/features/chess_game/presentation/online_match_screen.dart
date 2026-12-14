@@ -147,7 +147,10 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   Future<void> _reload() async {
     final token = await _storage.read(key: 'access_token');
     if (token == null) return;
-    try {\n      final snapshot = await _getGame(token);\n      if (mounted) setState(() { _game = snapshot; _boardRevision++; });\n    } catch (_) {}
+    try {
+      final snapshot = await _getGame(token);
+      if (mounted) setState(() { _game = snapshot; _boardRevision++; });
+    } catch (_) {}
   }
 
   void _onMove(String from, String to) {
