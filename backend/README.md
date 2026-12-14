@@ -55,3 +55,20 @@ It creates:
 - `chess_game_events` — versioned audit/event history.
 
 The TypeScript `GameRepository` port defines the persistence boundary. Its PostgreSQL adapter is not yet connected to the HTTP service. The current HTTP preview still stores games in memory. The repository implementation must use transactions and row locking / compare-and-swap version checks so a move, clock update, result and event cannot partially commit.
+
+
+## PostgreSQL-backed runtime
+
+The API selects durable storage when `DATABASE_URL` is present; without it, the in-memory preview remains active.
+
+Required setup:
+
+1. Create a PostgreSQL database.
+2. Apply `database/migrations/0001_chess_game_sessions.sql`.
+3. Set `DATABASE_URL` in the backend environment. Set `PGSSL=true` when the provider requires verified TLS.
+4. Create authenticated user rows in `app_users` before creating games. The current preview route still accepts caller-supplied IDs and is not a production authentication mechanism.
+5. Install dependencies with `npm install`, then run `npm run typecheck` and `npm run build`.
+
+The PostgreSQL repository writes game state, newly accepted moves, final result and audit event within one transaction. It locks the game row and verifies the expected version before updating. The persistent service rebuilds the chess engine by replaying the stored move history and checks that the replayed FEN matches the saved position.
+
+**Still not production-ready:** identity is not authenticated; the database migration has not been applied to a live instance; no integration test has run; and the timeout material rule still needs full FIDE adjudication. The HTTP service's PostgreSQL mode expects UUID user IDs that already exist in `app_users`.
