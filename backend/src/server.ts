@@ -6,6 +6,7 @@ import { AuthError, AuthService } from "./modules/auth";
 import { GameServiceError, GameSessionService, PersistentGameSessionService, PostgresGameRepository } from "./modules/chess";
 import { RatingService } from "./modules/ratings/rating.service";
 import { ProfileReplayService } from "./modules/profiles/profile-replay.service";
+import { FairPlayAdminService, ModerationError } from "./modules/moderation/fair-play-admin.service";
 
 const port = Number(process.env.PORT ?? 3000);
 const databaseUrl = process.env.DATABASE_URL;
@@ -24,11 +25,13 @@ const auth = authPool && authSecret ? new AuthService(authPool, authSecret) : nu
 const marketplace = authPool ? new MarketplaceService(authPool) : null;
 const ratings = authPool ? new RatingService(authPool) : null;
 const profileReplay = authPool ? new ProfileReplayService(authPool) : null;
+const moderation = authPool ? new FairPlayAdminService(authPool) : null;
 
 async function processCompletedChallengeGame(gameId: string): Promise<void> {
   if (!marketplace || !ratings) return;
   await marketplace.settleGameIfChallenge(gameId, Number(process.env.PLATFORM_COMMISSION_BPS ?? 0));
   await ratings.recordCompletedChallengeGame(gameId);
+  await moderation?.analyzeCompletedGame(gameId);
 }
 
 async function readJson(request: import("node:http").IncomingMessage): Promise<Record<string, unknown>> {
@@ -59,6 +62,13 @@ function requireAuth(request: import("node:http").IncomingMessage) {
   const match = header.match(/^Bearer\s+(.+)$/i);
   if (!match) throw new AuthError("UNAUTHORIZED", "A Bearer access token is required.");
   return auth.authenticate(match[1]);
+}
+
+async function requireAdmin(request: import("node:http").IncomingMessage) {
+  const user = requireAuth(request);
+  if (!moderation) throw new ModerationError("MODERATION_UNAVAILABLE","Moderation requires configured PostgreSQL storage.");
+  if (!(await moderation.isAdmin(user.id))) throw new ModerationError("ADMIN_REQUIRED","Administrator access is required.");
+  return user;
 }
 
 const server = createServer(async (request, response) => {
@@ -121,6 +131,7 @@ const server = createServer(async (request, response) => {
         return send(response, 200, { challenges: await marketplace.listChallenges(user.id, limit, url.searchParams.get("currency") ?? "KES") });
       }
       if (url.pathname === "/challenges" && request.method === "POST") {
+        await moderation?.assertCanPlay(user.id);
         const body = await readJson(request);
         return send(response, 201, await marketplace.createChallenge(user.id, {
           stakeMinor: body.stakeMinor, currencyCode: body.currencyCode,
@@ -131,13 +142,68 @@ const server = createServer(async (request, response) => {
       const challengeMatch = url.pathname.match(/^\/challenges\/([a-f0-9-]+)(?:\/(accept|cancel))?$/i);
       if (challengeMatch && request.method === "POST") {
         const challengeId = challengeMatch[1];
-        if (challengeMatch[2] === "accept") return send(response, 200, await marketplace.acceptChallenge(user.id, challengeId));
+        if (challengeMatch[2] === "accept") {
+          await moderation?.assertCanPlay(user.id);
+          return send(response, 200, await marketplace.acceptChallenge(user.id, challengeId));
+        }
         if (challengeMatch[2] === "cancel") {
           await marketplace.cancelChallenge(user.id, challengeId);
           return send(response, 200, { success: true });
         }
       }
       return send(response, 404, { error: "NOT_FOUND", message: "Marketplace route not found." });
+    }
+
+    const gameModerationMatch = url.pathname.match(/^\/games\/([a-f0-9-]+)\/(reports|disputes)$/i);
+    if (gameModerationMatch && request.method === "POST") {
+      const user = requireAuth(request);
+      if (!moderation) return send(response, 503, { error: "MODERATION_UNAVAILABLE", message: "Configure PostgreSQL first." });
+      const body = await readJson(request);
+      if (gameModerationMatch[2] === "reports") {
+        return send(response, 201, await moderation.reportGame(user.id, gameModerationMatch[1], body.category, body.details));
+      }
+      return send(response, 201, await moderation.openDispute(user.id, gameModerationMatch[1], body.category, body.details));
+    }
+
+    if (url.pathname === "/moderation/me" && request.method === "GET") {
+      const user = requireAuth(request);
+      if (!moderation) return send(response, 503, { error: "MODERATION_UNAVAILABLE", message: "Configure PostgreSQL first." });
+      return send(response, 200, { sanctions: await moderation.getMySanctions(user.id) });
+    }
+
+    if (url.pathname.startsWith("/admin/")) {
+      const admin = await requireAdmin(request);
+      if (request.method === "GET" && url.pathname === "/admin/moderation/queue") {
+        const requestedLimit = Number(url.searchParams.get("limit") ?? 50);
+        const limit = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, Math.trunc(requestedLimit))) : 50;
+        return send(response, 200, await moderation!.moderationQueue(limit));
+      }
+      const reportMatch = url.pathname.match(/^\/admin\/reports\/([a-f0-9-]+)$/i);
+      if (reportMatch && request.method === "PATCH") {
+        const body = await readJson(request);
+        return send(response, 200, await moderation!.reviewReport(admin.id, reportMatch[1], body.status, body.note));
+      }
+      const disputeMatch = url.pathname.match(/^\/admin\/disputes\/([a-f0-9-]+)$/i);
+      if (disputeMatch && request.method === "PATCH") {
+        const body = await readJson(request);
+        return send(response, 200, await moderation!.reviewDispute(admin.id, disputeMatch[1], body.status, body.note));
+      }
+      const signalMatch = url.pathname.match(/^\/admin\/signals\/([a-f0-9-]+)$/i);
+      if (signalMatch && request.method === "PATCH") {
+        const body = await readJson(request);
+        return send(response, 200, await moderation!.reviewSignal(admin.id, signalMatch[1], body.status, body.note));
+      }
+      const playerSanctionMatch = url.pathname.match(/^\/admin\/players\/([a-f0-9-]+)\/sanctions$/i);
+      if (playerSanctionMatch && request.method === "POST") {
+        const body = await readJson(request);
+        return send(response, 201, await moderation!.issueSanction(admin.id, playerSanctionMatch[1], body.type, body.reason, body.durationHours));
+      }
+      const sanctionRevokeMatch = url.pathname.match(/^\/admin\/sanctions\/([a-f0-9-]+)\/revoke$/i);
+      if (sanctionRevokeMatch && request.method === "POST") {
+        const body = await readJson(request);
+        return send(response, 200, await moderation!.revokeSanction(admin.id, sanctionRevokeMatch[1], body.note));
+      }
+      return send(response, 404, { error: "NOT_FOUND", message: "Moderation route not found." });
     }
 
     const publicProfileMatch = url.pathname.match(/^\/players\/([a-f0-9-]+)\/profile$/i);
@@ -198,6 +264,7 @@ const server = createServer(async (request, response) => {
 
     if (url.pathname === "/games" && request.method === "POST") {
       const user = requireAuth(request);
+      await moderation?.assertCanPlay(user.id);
       const body = await readJson(request);
       const timeControl = body.timeControl as { initialTimeMs: number; incrementMs: number } | undefined;
       const game = await games.createGame({
@@ -242,6 +309,11 @@ const server = createServer(async (request, response) => {
     }
     return send(response, 405, { error: "METHOD_NOT_ALLOWED", message: "Method not allowed." });
   } catch (error) {
+    if (error instanceof ModerationError) {
+      const status = error.code === "ADMIN_REQUIRED" || error.code === "PLAY_RESTRICTED" ? 403 :
+        error.code.endsWith("_NOT_FOUND") ? 404 : 400;
+      return send(response, status, { error: error.code, message: error.message });
+    }
     if (error instanceof AuthError) {
       const status = error.code === "UNAUTHORIZED" || error.code === "INVALID_REFRESH_TOKEN" ? 401 :
         error.code === "AUTH_UNAVAILABLE" ? 503 : error.code === "USER_NOT_FOUND" ? 404 : 400;
@@ -305,7 +377,7 @@ const readVersion = (value: unknown) => {
   if (!Number.isSafeInteger(version) || version < 1) throw new GameServiceError("INVALID_VERSION", "expectedVersion must be a positive integer.");
   return version;
 };
-const liveError = (error: unknown) => error instanceof AuthError || error instanceof GameServiceError
+const liveError = (error: unknown) => error instanceof AuthError || error instanceof GameServiceError || error instanceof ModerationError
   ? { code: error.code, message: error.message }
   : { code: "INTERNAL_ERROR", message: "The game action could not be completed." };
 
