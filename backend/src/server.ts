@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import { MarketplaceError, MarketplaceService } from "./modules/marketplace/marketplace.service";
 import { AuthError, AuthService } from "./modules/auth";
 import { GameServiceError, GameSessionService, PersistentGameSessionService, PostgresGameRepository } from "./modules/chess";
+import { RatingService } from "./modules/ratings/rating.service";
 
 const port = Number(process.env.PORT ?? 3000);
 const databaseUrl = process.env.DATABASE_URL;
@@ -20,6 +21,13 @@ if (databaseUrl && (!authSecret || authSecret.length < 32)) {
 }
 const auth = authPool && authSecret ? new AuthService(authPool, authSecret) : null;
 const marketplace = authPool ? new MarketplaceService(authPool) : null;
+const ratings = authPool ? new RatingService(authPool) : null;
+
+async function processCompletedChallengeGame(gameId: string): Promise<void> {
+  if (!marketplace || !ratings) return;
+  await marketplace.settleGameIfChallenge(gameId, Number(process.env.PLATFORM_COMMISSION_BPS ?? 0));
+  await ratings.recordCompletedChallengeGame(gameId);
+}
 
 async function readJson(request: import("node:http").IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
@@ -130,13 +138,37 @@ const server = createServer(async (request, response) => {
       return send(response, 404, { error: "NOT_FOUND", message: "Marketplace route not found." });
     }
 
+    if (url.pathname === "/ratings/me" && request.method === "GET") {
+      const user = requireAuth(request);
+      if (!ratings) return send(response, 503, { error: "RATINGS_UNAVAILABLE", message: "Configure PostgreSQL first." });
+      return send(response, 200, { ratings: await ratings.getMyRatings(user.id) });
+    }
+
+    if (url.pathname === "/leaderboards" && request.method === "GET") {
+      requireAuth(request);
+      if (!ratings) return send(response, 503, { error: "RATINGS_UNAVAILABLE", message: "Configure PostgreSQL first." });
+      const category = url.searchParams.get("category") ?? "rapid";
+      const requestedLimit = Number(url.searchParams.get("limit") ?? 50);
+      const limit = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, Math.trunc(requestedLimit))) : 50;
+      const leaderboard = await ratings.getLeaderboard(category, limit);
+      return send(response, 200, { category, players: leaderboard });
+    }
+
+    if (url.pathname === "/games/history" && request.method === "GET") {
+      const user = requireAuth(request);
+      if (!ratings) return send(response, 503, { error: "HISTORY_UNAVAILABLE", message: "Configure PostgreSQL first." });
+      const requestedLimit = Number(url.searchParams.get("limit") ?? 30);
+      const limit = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, Math.trunc(requestedLimit))) : 30;
+      return send(response, 200, { matches: await ratings.getMatchHistory(user.id, limit) });
+    }
+
     if (url.pathname === "/games" && request.method === "GET") {
       const user = requireAuth(request);
       const requestedLimit = Number(url.searchParams.get("limit") ?? 50);
       const limit = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, Math.trunc(requestedLimit))) : 50;
       const activeGames = await games.listActiveForUser(user.id, limit);
       for (const game of activeGames) {
-        if (game.phase === "completed") await marketplace?.settleGameIfChallenge(game.id, Number(process.env.PLATFORM_COMMISSION_BPS ?? 0));
+        if (game.phase === "completed") await processCompletedChallengeGame(game.id);
       }
       return send(response, 200, { games: activeGames.filter((game) => game.phase === "active") });
     }
@@ -181,7 +213,7 @@ const server = createServer(async (request, response) => {
       else if (action === "draw-offers") updated = await games.offerDraw(gameId, user.id, expectedVersion);
       else if (action === "draw-acceptance") updated = await games.acceptDraw(gameId, user.id, expectedVersion);
       if (updated) {
-        if (updated.phase === "completed") await marketplace?.settleGameIfChallenge(updated.id, Number(process.env.PLATFORM_COMMISSION_BPS ?? 0));
+        if (updated.phase === "completed") await processCompletedChallengeGame(updated.id);
         return send(response, 200, updated);
       }
     }
