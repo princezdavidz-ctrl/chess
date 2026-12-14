@@ -175,5 +175,11 @@ class MarketplaceApi {
         .cast<Map<String, dynamic>>();
   }
 
+  Future<Map<String, dynamic>> playerProfile(String playerId) =>
+      _request('GET', '/players/$playerId/profile');
+
+  Future<Map<String, dynamic>> matchReplay(String gameId) =>
+      _request('GET', '/games/$gameId/replay');
+
   void dispose() => _client.close();
 }
