@@ -42,7 +42,13 @@ export class MatchmakingService {
         id: string; status: string; matched_game_id: string | null;
         initial_time_ms: number; increment_ms: number;
       }>(
-        "SELECT id,status,matched_game_id,initial_time_ms,increment_ms FROM chess_matchmaking_queue WHERE user_id=$1 AND status IN ('waiting','matching','matched') ORDER BY created_at DESC LIMIT 1 FOR UPDATE",
+        `SELECT q.id,q.status,q.matched_game_id,q.initial_time_ms,q.increment_ms
+         FROM chess_matchmaking_queue q
+         LEFT JOIN chess_games g ON g.id=q.matched_game_id
+         WHERE q.user_id=$1 AND (
+           q.status IN ('waiting','matching') OR (q.status='matched' AND g.status='active')
+         )
+         ORDER BY q.created_at DESC LIMIT 1 FOR UPDATE OF q`,
         [userId],
       );
       const row = existing.rows[0];
