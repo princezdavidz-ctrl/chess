@@ -65,8 +65,6 @@ class _TournamentScreenState extends State<TournamentScreen>{
             _Meta(icon:Icons.account_tree,label:t['format']=='swiss'?'Swiss':'Knockout'),
             _Meta(icon:Icons.people_outline,label:(t['registered_players']??0).toString()+' / '+(t['max_players']??0).toString()+' players'),
             _Meta(icon:Icons.timer_outlined,label:(((t['initial_time_ms'] as num?)?.toInt()??0)~/60000).toString()+' min + '+(((t['increment_ms'] as num?)?.toInt()??0)~/1000).toString()+'s'),
-            _Meta(icon:Icons.confirmation_number_outlined,label:t['entry_mode']=='paid'?'Entry '+_tournamentMoney(t['entry_fee_minor'],t['currency_code']):'Free entry'),
-            _Meta(icon:Icons.emoji_events_outlined,label:'Prize '+_tournamentMoney(t['prize_pool_minor'],t['currency_code'])),
             const SizedBox(height:10),const Align(alignment:Alignment.centerRight,child:Text('VIEW DETAILS  →',style:TextStyle(color:Color(0xFFB98B45),fontWeight:FontWeight.w800,fontSize:11))),
           ])),
         )),
