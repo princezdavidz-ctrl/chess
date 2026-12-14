@@ -2,7 +2,7 @@ import 'package:chess_interface/providers/chess_board_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import 'features/navigation/presentation/chess_home_shell.dart';
+import 'features/splash/presentation/splash_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,7 +31,7 @@ class ChessUndergroundApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFF101216),
         useMaterial3: true,
       ),
-      home: const ChessHomeShell(),
+      home: const SplashScreen(),
     );
   }
 }

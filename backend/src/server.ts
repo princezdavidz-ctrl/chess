@@ -11,6 +11,7 @@ import { TournamentError, TournamentService } from "./modules/tournaments/tourna
 import { TournamentEngineService } from "./modules/tournaments/tournament-engine.service";
 import { PracticeEngineService } from "./modules/chess/practice-engine.service";
 import { MatchmakingService, MatchmakingError } from "./modules/matchmaking/matchmaking.service";
+import { MpesaError, MpesaService } from "./modules/payments/mpesa.service";
 
 const port = Number(process.env.PORT ?? 3000);
 const databaseUrl = process.env.DATABASE_URL;
@@ -34,6 +35,7 @@ const tournaments = authPool ? new TournamentService(authPool) : null;
 const tournamentEngine = authPool ? new TournamentEngineService(authPool) : null;
 const practiceEngine = new PracticeEngineService();
 const matchmaking = authPool ? new MatchmakingService(authPool, (input) => Promise.resolve(games.createGame(input))) : null;
+const mpesa = authPool ? new MpesaService(authPool) : null;
 
 async function processCompletedChallengeGame(gameId: string): Promise<void> {
   if (!marketplace || !ratings) return;
@@ -131,6 +133,23 @@ const server = createServer(async (request, response) => {
         const message = error instanceof Error ? error.message : "Invalid practice position.";
         return send(response, 400, { error: "INVALID_PRACTICE_POSITION", message });
       }
+    }
+
+    if (url.pathname === "/payments/mpesa/callback" && request.method === "POST") {
+      if (!mpesa) return send(response, 503, { error: "MPESA_UNAVAILABLE", message: "Configure PostgreSQL before using M-Pesa callbacks." });
+      await mpesa.handleCallback(await readJson(request));
+      return send(response, 200, { success: true });
+    }
+
+    if (url.pathname === "/payments/mpesa/stk-push" && request.method === "POST") {
+      if (!mpesa) return send(response, 503, { error: "MPESA_UNAVAILABLE", message: "Configure PostgreSQL before using M-Pesa." });
+      const user = requireAuth(request);
+      const body = await readJson(request);
+      return send(response, 200, await mpesa.initiateStkPush({
+        userId: user.id,
+        phone: String(body.phone ?? ""),
+        amountMinor: Number(body.amountMinor),
+      }));
     }
 
     if (url.pathname.startsWith("/auth/")) {
@@ -454,6 +473,10 @@ const server = createServer(async (request, response) => {
     if (error instanceof AuthError) {
       const status = error.code === "UNAUTHORIZED" || error.code === "INVALID_REFRESH_TOKEN" ? 401 :
         error.code === "AUTH_UNAVAILABLE" ? 503 : error.code === "USER_NOT_FOUND" ? 404 : 400;
+      return send(response, status, { error: error.code, message: error.message });
+    }
+    if (error instanceof MpesaError) {
+      const status = error.code === "MPESA_NOT_CONFIGURED" || error.code === "MPESA_UNAVAILABLE" ? 503 : 400;
       return send(response, status, { error: error.code, message: error.message });
     }
     if (error instanceof MarketplaceError) {
