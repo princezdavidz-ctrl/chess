@@ -97,7 +97,7 @@ export class GameSessionService {
     s.drawOfferBy = null;
     s.version += 1;
     const status = game.engine.status();
-    if (status.checkmate) this.finish(s, seat.userId, "checkmate", "white_win", now);
+    if (status.checkmate) this.finish(s, seat.userId, "checkmate", seat.color === "w" ? "white_win" : "black_win", now);
     else if (status.automaticDraw) this.finish(s, null, status.stalemate ? "stalemate" : "automatic_draw", "draw", now);
     return this.copy(s);
   }
