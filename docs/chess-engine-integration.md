@@ -1,71 +1,47 @@
-# Chess Engine Integration Plan
+# Chess Engine Integration
 
-## Objective
+## Selected initial candidates
 
-Use a proven chess rules implementation without coupling chess logic to Flutter widgets, matchmaking, or wallet settlement. The same ruleset must be enforced by the backend, which is authoritative for competitive games.
+- Flutter board: `chess_interface 1.2.1` (MIT). It provides a themed Flutter board widget and uses `chess_interface_dart` for local move interaction.
+- Backend rules: `chess.js 1.4.0` (BSD-2-Clause). It provides legal move generation, FEN/PGN support, and check/checkmate/stalemate/draw detection.
+- Both sit behind application-owned interfaces. The backend is authoritative for competitive games.
 
-## Evaluation approach
+References:
+- https://pub.dev/packages/chess_interface
+- https://pub.dev/documentation/chess_interface/latest/
+- https://www.npmjs.com/package/chess.js
 
-### Flutter board and interaction
+## Backend adapter
 
-Evaluate `chess_interface` first as a Flutter board / interaction candidate. Before adding it as a dependency, verify:
-- Current published version and supported Flutter/Dart SDK range.
-- Legal move generation and promotion behavior.
-- Castling and en-passant support.
-- Position import/export (FEN) and move notation (SAN/PGN), if required.
-- License compatibility with the intended commercial distribution.
-- Accessibility, board orientation, animation, and maintenance status.
+`backend/src/modules/chess/domain/chess-rules-engine.ts` defines the app-owned contract.
+`backend/src/modules/chess/engine/chess-js.adapter.ts` wraps chess.js and converts package moves into app-owned records.
 
-Do not assume a visual board widget is itself a trusted game engine.
+The adapter keeps draw claims distinct from automatic endings. Threefold repetition and the 50-move rule are claimable; fivefold repetition and the 75-move rule are automatic. The match service must process claims and agreed draws explicitly.
 
-### Backend rules engine
+## Flutter board integration
 
-Use a server-side Node.js chess rules library such as `chess.js` as the initial candidate. Verify the current version, license, rule coverage, and API before implementation. Wrap it behind an internal `ChessRulesEngine` interface so the implementation can be replaced without changing match, wallet, or API modules.
+The mobile dependency is pinned to the published 1.2.1 package line. Its documented setup uses a `ChessBoardProvider`, `ChessBoardInterface`, and `ChessBoardWidget`. The board integration must:
+- set `playAs` from the assigned match colour;
+- enable `rotateBoard` for automatic player-relative orientation;
+- render the server FEN as the canonical position;
+- send move intents to the backend and reconcile only server-accepted moves;
+- disable stake eligibility for AI practice matches.
 
-The backend must validate every competitive move. Flutter may perform local validation for responsiveness, but the server response is canonical.
+The widget's local arbiter must not control online clocks, official match results, or settlement.
 
-## Domain interface
+## Acceptance requirements before competitive play
 
-The engine adapter should expose operations equivalent to:
-- Create a standard starting position.
-- Load and serialize a position (FEN).
-- List legal moves.
-- Validate and apply a move.
-- Return SAN and UCI move representations.
-- Return check, checkmate, stalemate, and terminal status.
-- Return claimable and automatic draw conditions separately.
-- Export move history (PGN where supported).
-
-Do not let the engine package's types leak into feature modules. Convert them into app-owned DTOs.
-
-## Rules acceptance checklist
-
-- [ ] Standard legal movement and king safety.
+- [ ] Legal movement and king safety.
 - [ ] Castling rights and attacked transit squares.
 - [ ] En passant, including discovered-check legality.
-- [ ] Pawn promotion to queen, rook, bishop, or knight.
+- [ ] Promotion to queen, rook, bishop, or knight.
 - [ ] Check, checkmate, and stalemate.
-- [ ] Threefold repetition claim and fivefold repetition automatic draw.
+- [ ] Threefold claim and fivefold automatic draw.
 - [ ] Fifty-move claim and seventy-five-move automatic draw.
 - [ ] Insufficient material.
-- [ ] Resignation and draw by agreement.
+- [ ] Resignation and agreed draw.
 - [ ] Timeout adjudication, including mating-possibility handling.
-- [ ] FEN import/export and move-history consistency.
-- [ ] Reconnect restores the authoritative position and remaining clocks.
+- [ ] Reconnect restores canonical position, history, and clocks.
+- [ ] Flutter and backend position parity using shared FEN/move fixtures.
 
-## AI practice
-
-AI is a separate practice opponent service. It may use a local or server-side engine, but AI matches must be tagged `practice`, have no stake reservation, and be excluded from competitive rating changes unless a separate practice rating is explicitly introduced.
-
-## Integration phases
-
-1. Add app-owned chess domain models and the engine interface.
-2. Implement an adapter around the selected backend rules library.
-3. Add deterministic unit coverage for special moves and terminal states.
-4. Add the Flutter board adapter and auto-orientation.
-5. Add server-authoritative clocks and move sequencing.
-6. Run client/server position parity checks using shared FEN and move fixtures.
-
-## Important
-
-Package selection is not final until version, API, licence, and SDK compatibility are verified. Keep the first implementation behind an adapter and do not copy code from unrelated chess applications without reviewing its licence and provenance.
+The engine adapter is the first integration layer, not the full match adjudicator. The match service still owns clocks, resignation, draw offers, disconnections, timeout rules, and final results.
