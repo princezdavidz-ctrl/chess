@@ -1,8 +1,17 @@
+import 'package:chess_interface/providers/chess_board_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'features/chess_game/presentation/chess_practice_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const ChessUndergroundApp());
+  runApp(
+    ListenableProvider(
+      create: (_) => ChessBoardProvider(),
+      child: const ChessUndergroundApp(),
+    ),
+  );
 }
 
 class ChessUndergroundApp extends StatelessWidget {
@@ -56,15 +65,26 @@ class FoundationScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'The arena is being prepared.',
+                  'Play. Compete. Improve.',
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                         color: Colors.white70,
                       ),
                 ),
-                const SizedBox(height: 24),
-                const Chip(
-                  avatar: Icon(Icons.construction, size: 18),
-                  label: Text('Foundation phase'),
+                const SizedBox(height: 28),
+                FilledButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ChessPracticeScreen(),
+                    ),
+                  ),
+                  icon: const Icon(Icons.sports_esports),
+                  label: const Text('Open chessboard preview'),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Practice preview only · No stakes or online matches',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white54, fontSize: 12),
                 ),
               ],
             ),
