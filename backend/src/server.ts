@@ -148,6 +148,9 @@ const server = createServer(async (request, response) => {
       requireAuth(request);
       if (!ratings) return send(response, 503, { error: "RATINGS_UNAVAILABLE", message: "Configure PostgreSQL first." });
       const category = url.searchParams.get("category") ?? "rapid";
+      if (!["bullet", "blitz", "rapid", "classical"].includes(category)) {
+        return send(response, 400, { error: "INVALID_RATING_CATEGORY", message: "Category must be bullet, blitz, rapid or classical." });
+      }
       const requestedLimit = Number(url.searchParams.get("limit") ?? 50);
       const limit = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, Math.trunc(requestedLimit))) : 50;
       const leaderboard = await ratings.getLeaderboard(category, limit);
