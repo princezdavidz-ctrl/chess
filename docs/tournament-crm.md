@@ -44,6 +44,10 @@ Access tokens are kept in browser session storage and are cleared when the organ
 - `POST /tournaments/:id/register` — authenticated player registration.
 - `POST /tournaments/:id/withdraw` — authenticated player withdrawal.
 
-## Initial release boundaries
+## Tournament engine
 
-This release creates and administers tournament records and participant registration. It does not yet generate Swiss pairings or knockout brackets, create tournament game sessions, calculate tournament standings, run round timers, or award prizes. Those are the next tournament-engine phase. No real-money entry fees or prize payments are supported; the CRM does not collect money.
+Migration `0008_tournament_rounds_and_pairings.sql` adds round and pairing records. Starting a tournament creates its first round automatically. The CRM's **Rounds & standings** view displays boards, game IDs, round state and standings; organizers can generate the next round once all games in the current round finish.
+
+See [Tournament engine](tournament-engine.md) for Swiss pairing rules, knockout progression, standings and API details.
+
+No real-money entry fees or prize payments are supported; the CRM does not collect money. Tournament games use the authoritative chess game service and remain separate from stake challenges.
