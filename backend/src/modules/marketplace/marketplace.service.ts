@@ -182,4 +182,81 @@ export class MarketplaceService {
     } catch (error) { await client.query("ROLLBACK"); throw error; }
     finally { client.release(); }
   }
+
+  async settleCompletedChallenge(challengeId: string, commissionBps = 0): Promise<{ challengeId: string; outcome: "draw" | "win"; payoutMinor: number; commissionMinor: number }> {
+    if (!Number.isSafeInteger(commissionBps) || commissionBps < 0 || commissionBps > 2000) {
+      throw new MarketplaceError("INVALID_COMMISSION", "Commission must be between 0 and 2000 basis points.");
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const challengeResult = await client.query<{
+        id:string; currency_code:string; status:string; accepted_game_id:string | null; stake_minor:string;
+      }>("SELECT * FROM chess_challenges WHERE id=$1 FOR UPDATE", [challengeId]);
+      const challenge = challengeResult.rows[0];
+      if (!challenge || challenge.status !== "matched" || !challenge.accepted_game_id) {
+        throw new MarketplaceError("CHALLENGE_NOT_SETTLEABLE", "Challenge has no completed match to settle.");
+      }
+      const gameResult = await client.query<{ status:string; winner_user_id:string | null; outcome:"white_win" | "black_win" | "draw" | null }>(
+        `SELECT g.status,r.winner_user_id,r.outcome FROM chess_games g
+         LEFT JOIN chess_game_results r ON r.game_id=g.id WHERE g.id=$1 FOR UPDATE OF g`,
+        [challenge.accepted_game_id]);
+      const game = gameResult.rows[0];
+      if (!game || game.status !== "completed" || !game.outcome) {
+        throw new MarketplaceError("GAME_NOT_COMPLETED", "The match must be completed by the authoritative chess server first.");
+      }
+      const reservations = await client.query<{
+        user_id:string; wallet_id:string; amount_minor:string; status:string;
+      }>("SELECT user_id,wallet_id,amount_minor,status FROM challenge_stake_reservations WHERE challenge_id=$1 ORDER BY user_id FOR UPDATE", [challengeId]);
+      if (reservations.rowCount !== 2 || reservations.rows.some((r) => r.status !== "reserved")) {
+        throw new MarketplaceError("RESERVATION_STATE_INVALID", "Both player stake reservations must still be held.");
+      }
+      const total = reservations.rows.reduce((sum,r) => sum + Number(r.amount_minor),0);
+      const outcome = game.outcome === "draw" ? "draw" : "win";
+      const commission = outcome === "draw" ? 0 : Math.floor(total * commissionBps / 10_000);
+      const winner = game.winner_user_id;
+      if (outcome === "win" && (!winner || !reservations.rows.some((r) => r.user_id === winner))) {
+        throw new MarketplaceError("INVALID_GAME_RESULT", "The recorded winner is not a participant in this challenge.");
+      }
+      for (const reservation of reservations.rows) {
+        await client.query(
+          "UPDATE player_wallets SET reserved_minor=reserved_minor-$2,updated_at=now() WHERE id=$1 AND reserved_minor >= $2",
+          [reservation.wallet_id,reservation.amount_minor]);
+        await client.query(
+          `INSERT INTO wallet_ledger_entries(wallet_id,entry_type,amount_minor,available_delta_minor,reserved_delta_minor,
+            reference_type,reference_id,idempotency_key,metadata)
+           VALUES($1,'stake_release',$2,0,-$2,'challenge',$3,$4,'{"settlement":true}'::jsonb)`,
+          [reservation.wallet_id,reservation.amount_minor,challengeId,"stake-release:"+challengeId+":"+reservation.user_id]);
+        if (outcome === "draw") {
+          await client.query("UPDATE player_wallets SET available_minor=available_minor+$2,updated_at=now() WHERE id=$1",
+            [reservation.wallet_id,reservation.amount_minor]);
+          await client.query(
+            `INSERT INTO wallet_ledger_entries(wallet_id,entry_type,amount_minor,available_delta_minor,reserved_delta_minor,
+              reference_type,reference_id,idempotency_key,metadata)
+             VALUES($1,'draw_refund',$2,$2,0,'challenge',$3,$4,'{"settlement":"draw_full_refund"}'::jsonb)`,
+            [reservation.wallet_id,reservation.amount_minor,challengeId,"draw-refund:"+challengeId+":"+reservation.user_id]);
+        }
+        await client.query(
+          "UPDATE challenge_stake_reservations SET status=$3,settled_at=now() WHERE challenge_id=$1 AND user_id=$2",
+          [challengeId,reservation.user_id,outcome === "draw" ? "refunded" : (reservation.user_id === winner ? "awarded" : "released")]);
+      }
+      const payout = outcome === "draw" ? 0 : total - commission;
+      if (outcome === "win") {
+        const winnerReservation = reservations.rows.find((r) => r.user_id === winner)!;
+        await client.query("UPDATE player_wallets SET available_minor=available_minor+$2,updated_at=now() WHERE id=$1",
+          [winnerReservation.wallet_id,payout]);
+        await client.query(
+          `INSERT INTO wallet_ledger_entries(wallet_id,entry_type,amount_minor,available_delta_minor,reserved_delta_minor,
+            reference_type,reference_id,idempotency_key,metadata)
+           VALUES($1,'winner_award',$2,$2,0,'challenge',$3,$4,'{"settlement":"winner_payout"}'::jsonb)`,
+          [winnerReservation.wallet_id,payout,challengeId,"winner-award:"+challengeId]);
+      }
+      await client.query(
+        "INSERT INTO simulated_platform_fee_ledger(challenge_id,currency_code,amount_minor,commission_bps) VALUES($1,$2,$3,$4)",
+        [challengeId,challenge.currency_code,commission,commissionBps]);
+      await client.query("COMMIT");
+      return { challengeId, outcome, payoutMinor:payout, commissionMinor:commission };
+    } catch (error) { await client.query("ROLLBACK"); throw error; }
+    finally { client.release(); }
+  }
 }
