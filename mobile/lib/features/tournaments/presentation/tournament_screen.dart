@@ -12,7 +12,7 @@ class _TournamentScreenState extends State<TournamentScreen>{
   late Future<List<Map<String,dynamic>>> _future;
   @override
   void initState(){super.initState();_future=_api.tournaments();}
-  void _refresh()=>setState(()=>_future=_api.tournaments());
+  Future<void> _refresh() async { final future=_api.tournaments(); setState(()=>_future=future); await future; }
   String _date(Object? value){
     final d=DateTime.tryParse(value?.toString()??'')?.toLocal();
     if(d==null)return 'Date to be announced';
@@ -28,7 +28,7 @@ class _TournamentScreenState extends State<TournamentScreen>{
       if(snapshot.hasError)return _StateMessage(message:snapshot.error.toString(),retry:_refresh);
       final items=snapshot.data??[];
       if(items.isEmpty)return const _StateMessage(message:'Published tournaments will appear here.');
-      return RefreshIndicator(onRefresh:()async{_refresh();},child:ListView(padding:const EdgeInsets.all(16),children:[
+      return RefreshIndicator(onRefresh:_refresh,child:ListView(padding:const EdgeInsets.all(16),children:[
         const Text('COMPETE WITH THE COMMUNITY',style:TextStyle(color:Color(0xFFB98B45),letterSpacing:1.4,fontWeight:FontWeight.w800,fontSize:11)),
         const SizedBox(height:8),Text('Find your next challenge.',style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w800)),
         const SizedBox(height:16),
@@ -70,8 +70,8 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>{
     try{
       final values=await Future.wait<dynamic>([_api.tournament(widget.tournamentId),_api.tournamentRegistration(widget.tournamentId),_api.tournamentRounds(widget.tournamentId),_api.tournamentStandings(widget.tournamentId)]);
       if(!mounted)return;
-      setState(()=>{_tournament=values[0] as Map<String,dynamic>,_registration=values[1] as Map<String,dynamic>,_rounds=values[2] as List<Map<String,dynamic>>,_standings=values[3] as List<Map<String,dynamic>>,_loading=false,_error=null});
-    }catch(e){if(mounted)setState(()=>{_loading=false,_error=e.toString()});}
+      setState(() { _tournament=values[0] as Map<String,dynamic>; _registration=values[1] as Map<String,dynamic>; _rounds=values[2] as List<Map<String,dynamic>>; _standings=values[3] as List<Map<String,dynamic>>; _loading=false; _error=null; });
+    }catch(e){if(mounted)setState(() { _loading=false; _error=e.toString(); });}
   }
   Future<void> _registrationAction()async{
     setState(()=>_busy=true);
