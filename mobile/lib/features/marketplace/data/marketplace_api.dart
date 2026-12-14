@@ -47,12 +47,14 @@ class MarketplaceApi {
     switch (method) {
       case 'GET':
         response = await _client.get(uri, headers: headers);
+        break;
       case 'POST':
         response = await _client.post(
           uri,
           headers: headers,
           body: jsonEncode(body ?? <String, dynamic>{}),
         );
+        break;
       default:
         throw MarketplaceApiException('Unsupported request method.');
     }
@@ -97,9 +99,8 @@ class MarketplaceApi {
     });
   }
 
-  Future<void> acceptChallenge(String challengeId) async {
-    await _request('POST', '/challenges/$challengeId/accept');
-  }
+  Future<Map<String, dynamic>> acceptChallenge(String challengeId) =>
+      _request('POST', '/challenges/$challengeId/accept');
 
   Future<void> cancelChallenge(String challengeId) async {
     await _request('POST', '/challenges/$challengeId/cancel');
