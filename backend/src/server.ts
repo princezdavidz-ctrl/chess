@@ -293,6 +293,9 @@ const server = createServer(async (request, response) => {
         const body = await readJson(request);
         return send(response,201,{tournament:await tournaments!.create(admin.id,body)});
       }
+      if (url.pathname === "/admin/tournament-finance/accounts" && request.method === "GET") {
+        return send(response,200,{accounts:await tournaments!.platformAccountSummary()});
+      }
       const tournamentFinanceMatch = url.pathname.match(/^\/admin\/tournaments\/([a-f0-9-]+)\/finance$/i);
       if (tournamentFinanceMatch && request.method === "GET") {
         return send(response,200,await tournaments!.financialSummary(tournamentFinanceMatch[1]));
