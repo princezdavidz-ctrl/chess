@@ -154,7 +154,7 @@ export class TournamentService {
               [wallet.rows[0].id,refund,tournamentId,"tournament-cancel-refund:"+tournamentId+":"+entrant.user_id]);
             await client.query(
               `INSERT INTO tournament_financial_ledger(tournament_id,user_id,event_type,currency_code,gross_amount_minor,platform_fee_minor,net_amount_minor,fee_bps,platform_account_code,idempotency_key,metadata)
-               VALUES($1,$2,'entry_refund',$3,$4,$5,$4,$6,$7,$8,'{"simulated":true,"reason":"tournament_cancelled"}'::jsonb)`,
+               VALUES($1,$2,'entry_refund',$3,$4,$5,$4-$5,$6,$7,$8,'{"simulated":true,"reason":"tournament_cancelled"}'::jsonb)`,
               [tournamentId,entrant.user_id,current.rows[0].currency_code,refund,fee,Number(current.rows[0].platform_fee_bps),current.rows[0].platform_account_code,
                 "tournament-cancel-refund:"+tournamentId+":"+entrant.user_id]);
             if(fee>0) await client.query(
@@ -376,7 +376,7 @@ export class TournamentService {
         await client.query(
           `INSERT INTO tournament_financial_ledger(tournament_id,user_id,event_type,currency_code,gross_amount_minor,
             platform_fee_minor,net_amount_minor,fee_bps,platform_account_code,idempotency_key,metadata)
-           VALUES($1,$2,'entry_refund',$3,$4,$5,$4,$6,$7,$8,'{"simulated":true,"cashRefunded":false}'::jsonb)`,
+           VALUES($1,$2,'entry_refund',$3,$4,$5,$4-$5,$6,$7,$8,'{"simulated":true,"cashRefunded":false}'::jsonb)`,
           [tournamentId,userId,t.currency_code,refund,fee,Number(t.platform_fee_bps),t.platform_account_code,
             "tournament-entry-refund:"+tournamentId+":"+userId]);
         if(fee>0) await client.query(
