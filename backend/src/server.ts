@@ -11,7 +11,7 @@ import { TournamentError, TournamentService } from "./modules/tournaments/tourna
 import { TournamentEngineService } from "./modules/tournaments/tournament-engine.service";
 import { PracticeEngineService } from "./modules/chess/practice-engine.service";
 import { MatchmakingService, MatchmakingError } from "./modules/matchmaking/matchmaking.service";
-import { MpesaError, MpesaService } from "./modules/payments/mpesa.service";
+import { MpesaDarajaService, MpesaError } from "./modules/payments/mpesa-daraja.service";
 
 const port = Number(process.env.PORT ?? 3000);
 const databaseUrl = process.env.DATABASE_URL;
@@ -35,7 +35,7 @@ const tournaments = authPool ? new TournamentService(authPool) : null;
 const tournamentEngine = authPool ? new TournamentEngineService(authPool) : null;
 const practiceEngine = new PracticeEngineService();
 const matchmaking = authPool ? new MatchmakingService(authPool, (input) => Promise.resolve(games.createGame(input))) : null;
-const mpesa = authPool ? new MpesaService(authPool) : null;
+const mpesa = authPool ? new MpesaDarajaService(authPool) : null;
 
 async function processCompletedChallengeGame(gameId: string): Promise<void> {
   if (!marketplace || !ratings) return;
@@ -105,6 +105,30 @@ const server = createServer(async (request, response) => {
       });
     }
 
+    if (url.pathname === "/payments/mpesa/callback" && request.method === "POST") {
+      if (!mpesa) return send(response, 503, { ResultCode: 1, ResultDesc: "Payment callback storage is unavailable." });
+      const payload = await readJson(request);
+      await mpesa.handleCallback(payload);
+      return send(response, 200, { ResultCode: 0, ResultDesc: "Accepted" });
+    }
+
+    if ((url.pathname === "/payments/mpesa/stk" || url.pathname === "/payments/mpesa/stk-push") && request.method === "POST") {
+      const user = requireAuth(request);
+      if (!mpesa) return send(response, 503, { error: "MPESA_UNAVAILABLE", message: "Configure PostgreSQL before using payment sandbox." });
+      const body = await readJson(request);
+      return send(response, 202, await mpesa.initiateStkPush(user.id, {
+        phoneNumber: body.phone ?? body.phoneNumber,
+        amountKes: body.amountMinor === undefined ? body.amountKes : Number(body.amountMinor) / 100,
+        accountReference: body.accountReference, description: body.description,
+      }));
+    }
+    const paymentStatusMatch = url.pathname.match(/^\/payments\/([a-f0-9-]{36})$/i);
+    if (paymentStatusMatch && request.method === "GET") {
+      const user = requireAuth(request);
+      if (!mpesa) return send(response, 503, { error: "MPESA_UNAVAILABLE", message: "Configure PostgreSQL first." });
+      return send(response, 200, await mpesa.getPayment(user.id, paymentStatusMatch[1]));
+    }
+
     if (url.pathname.startsWith("/matchmaking")) {
       const user = requireAuth(request);
       if (!matchmaking) return send(response, 503, { error: "MATCHMAKING_UNAVAILABLE", message: "Configure PostgreSQL first." });
@@ -133,23 +157,6 @@ const server = createServer(async (request, response) => {
         const message = error instanceof Error ? error.message : "Invalid practice position.";
         return send(response, 400, { error: "INVALID_PRACTICE_POSITION", message });
       }
-    }
-
-    if (url.pathname === "/payments/mpesa/callback" && request.method === "POST") {
-      if (!mpesa) return send(response, 503, { error: "MPESA_UNAVAILABLE", message: "Configure PostgreSQL before using M-Pesa callbacks." });
-      await mpesa.handleCallback(await readJson(request));
-      return send(response, 200, { success: true });
-    }
-
-    if (url.pathname === "/payments/mpesa/stk-push" && request.method === "POST") {
-      if (!mpesa) return send(response, 503, { error: "MPESA_UNAVAILABLE", message: "Configure PostgreSQL before using M-Pesa." });
-      const user = requireAuth(request);
-      const body = await readJson(request);
-      return send(response, 200, await mpesa.initiateStkPush({
-        userId: user.id,
-        phone: String(body.phone ?? ""),
-        amountMinor: Number(body.amountMinor),
-      }));
     }
 
     if (url.pathname.startsWith("/auth/")) {
@@ -476,7 +483,9 @@ const server = createServer(async (request, response) => {
       return send(response, status, { error: error.code, message: error.message });
     }
     if (error instanceof MpesaError) {
-      const status = error.code === "MPESA_NOT_CONFIGURED" || error.code === "MPESA_UNAVAILABLE" ? 503 : 400;
+      const status = error.code === "PAYMENT_NOT_FOUND" ? 404 :
+        error.code === "MPESA_NOT_CONFIGURED" || error.code === "MPESA_DISABLED" ? 503 :
+        error.code === "MPESA_AUTH_FAILED" || error.code === "MPESA_STK_REJECTED" || error.code === "MPESA_REQUEST_FAILED" ? 502 : 400;
       return send(response, status, { error: error.code, message: error.message });
     }
     if (error instanceof MarketplaceError) {
