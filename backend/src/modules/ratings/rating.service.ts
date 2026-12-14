@@ -30,20 +30,22 @@ export class RatingService {
       const gameResult = await client.query<{
         status: string; initial_time_ms: string; increment_ms: string;
         outcome: "white_win" | "black_win" | "draw" | null; winner_user_id: string | null;
-        challenge_id: string | null; creator_user_id: string | null; opponent_user_id: string | null;
+        challenge_id: string | null; is_quickplay: boolean; is_tournament_game: boolean;
       }>(
         `SELECT g.status,g.initial_time_ms,g.increment_ms,r.outcome,r.winner_user_id,
-                c.id AS challenge_id,c.creator_user_id,c.opponent_user_id
+                c.id AS challenge_id,
+                EXISTS(SELECT 1 FROM chess_matchmaking_queue mm WHERE mm.matched_game_id=g.id) AS is_quickplay,
+                EXISTS(SELECT 1 FROM chess_tournament_pairings tp WHERE tp.game_id=g.id) AS is_tournament_game
          FROM chess_games g
          JOIN chess_game_results r ON r.game_id=g.id
-         JOIN chess_challenges c ON c.accepted_game_id=g.id AND c.status='matched'
+         LEFT JOIN chess_challenges c ON c.accepted_game_id=g.id AND c.status='matched'
          WHERE g.id=$1 FOR UPDATE OF g`, [gameId],
       );
       const game = gameResult.rows[0];
       if (!game || game.status !== "completed" || !game.outcome ||
-          !game.creator_user_id || !game.opponent_user_id) {
+          (!game.challenge_id && !game.is_quickplay && !game.is_tournament_game)) {
         await client.query("COMMIT");
-        return; // Practice/AI games are deliberately unrated.
+        return; // Only completed human competitive matches are rated; local AI practice is never persisted.
       }
       const category = categoryFor(Number(game.initial_time_ms), Number(game.increment_ms));
       const white = await client.query<{ user_id: string }>(
@@ -52,9 +54,8 @@ export class RatingService {
         "SELECT user_id FROM chess_game_players WHERE game_id=$1 AND color='b'", [gameId]);
       const whiteId = white.rows[0]?.user_id;
       const blackId = black.rows[0]?.user_id;
-      if (!whiteId || !blackId ||
-          ![game.creator_user_id, game.opponent_user_id].every((id) => [whiteId, blackId].includes(id))) {
-        throw new Error("Rated challenge participants do not match the game seats.");
+      if (!whiteId || !blackId || whiteId === blackId) {
+        throw new Error("Rated match must have two distinct player seats.");
       }
 
       // Serialize rating updates for both players in deterministic user-ID order.
