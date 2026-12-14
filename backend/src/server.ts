@@ -7,6 +7,7 @@ import { GameServiceError, GameSessionService, PersistentGameSessionService, Pos
 import { RatingService } from "./modules/ratings/rating.service";
 import { ProfileReplayService } from "./modules/profiles/profile-replay.service";
 import { FairPlayAdminService, ModerationError } from "./modules/moderation/fair-play-admin.service";
+import { TournamentError, TournamentService } from "./modules/tournaments/tournament.service";
 
 const port = Number(process.env.PORT ?? 3000);
 const databaseUrl = process.env.DATABASE_URL;
@@ -26,6 +27,7 @@ const marketplace = authPool ? new MarketplaceService(authPool) : null;
 const ratings = authPool ? new RatingService(authPool) : null;
 const profileReplay = authPool ? new ProfileReplayService(authPool) : null;
 const moderation = authPool ? new FairPlayAdminService(authPool) : null;
+const tournaments = authPool ? new TournamentService(authPool) : null;
 
 async function processCompletedChallengeGame(gameId: string): Promise<void> {
   if (!marketplace || !ratings) return;
@@ -171,8 +173,57 @@ const server = createServer(async (request, response) => {
       return send(response, 200, { sanctions: await moderation.getMySanctions(user.id) });
     }
 
+    if (url.pathname === "/tournaments" && request.method === "GET") {
+      if (!tournaments) return send(response,503,{error:"TOURNAMENTS_UNAVAILABLE",message:"Configure PostgreSQL first."});
+      return send(response,200,{tournaments:await tournaments.list(false)});
+    }
+    const tournamentMatch = url.pathname.match(/^\/tournaments\/([a-f0-9-]+)(?:\/(register|withdraw))?$/i);
+    if (tournamentMatch) {
+      if (!tournaments) return send(response,503,{error:"TOURNAMENTS_UNAVAILABLE",message:"Configure PostgreSQL first."});
+      if (request.method === "GET" && !tournamentMatch[2]) {
+        requireAuth(request);
+        const tournament = await tournaments.get(tournamentMatch[1],false);
+        return send(response,200,{tournament});
+      }
+      if (request.method === "POST" && tournamentMatch[2]) {
+        const user = requireAuth(request);
+        if (tournamentMatch[2] === "register") return send(response,201,await tournaments.register(user.id,tournamentMatch[1]));
+        return send(response,200,await tournaments.withdraw(user.id,tournamentMatch[1]));
+      }
+    }
+
     if (url.pathname.startsWith("/admin/")) {
       const admin = await requireAdmin(request);
+      if (!tournaments && url.pathname.startsWith("/admin/tournaments")) {
+        return send(response,503,{error:"TOURNAMENTS_UNAVAILABLE",message:"Configure PostgreSQL first."});
+      }
+      if (url.pathname === "/admin/tournaments" && request.method === "GET") {
+        return send(response,200,{tournaments:await tournaments!.list(true)});
+      }
+      if (url.pathname === "/admin/tournaments" && request.method === "POST") {
+        const body = await readJson(request);
+        return send(response,201,{tournament:await tournaments!.create(admin.id,body)});
+      }
+      const adminTournamentMatch = url.pathname.match(/^\/admin\/tournaments\/([a-f0-9-]+)(?:\/(roster|status|players\/([a-f0-9-]+)))?$/i);
+      if (adminTournamentMatch) {
+        const tournamentId = adminTournamentMatch[1];
+        const action = adminTournamentMatch[2];
+        if (request.method === "GET" && !action) {
+          const [tournament,players] = await Promise.all([tournaments!.get(tournamentId,true),tournaments!.roster(tournamentId)]);
+          return send(response,200,{tournament,players});
+        }
+        if (request.method === "GET" && action === "roster") {
+          return send(response,200,{players:await tournaments!.roster(tournamentId)});
+        }
+        if (request.method === "PATCH" && action === "status") {
+          const body = await readJson(request);
+          return send(response,200,{tournament:await tournaments!.setStatus(admin.id,tournamentId,body.status)});
+        }
+        if (request.method === "PATCH" && action?.startsWith("players/")) {
+          const body = await readJson(request);
+          return send(response,200,{player:await tournaments!.setPlayerStatus(admin.id,tournamentId,adminTournamentMatch[3],body.status)});
+        }
+      }
       if (request.method === "GET" && url.pathname === "/admin/moderation/queue") {
         const requestedLimit = Number(url.searchParams.get("limit") ?? 50);
         const limit = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, Math.trunc(requestedLimit))) : 50;
@@ -203,7 +254,7 @@ const server = createServer(async (request, response) => {
         const body = await readJson(request);
         return send(response, 200, await moderation!.revokeSanction(admin.id, sanctionRevokeMatch[1], body.note));
       }
-      return send(response, 404, { error: "NOT_FOUND", message: "Moderation route not found." });
+      return send(response, 404, { error: "NOT_FOUND", message: "Admin route not found." });
     }
 
     const publicProfileMatch = url.pathname.match(/^\/players\/([a-f0-9-]+)\/profile$/i);
@@ -309,7 +360,7 @@ const server = createServer(async (request, response) => {
     }
     return send(response, 405, { error: "METHOD_NOT_ALLOWED", message: "Method not allowed." });
   } catch (error) {
-    if (error instanceof ModerationError) {
+    if (error instanceof TournamentError) {\n      const status = error.code.endsWith("_NOT_FOUND") ? 404 : error.code === "TOURNAMENT_FULL" || error.code === "ALREADY_REGISTERED" ? 409 : 400;\n      return send(response,status,{error:error.code,message:error.message});\n    }\n    if (error instanceof ModerationError) {
       const status = error.code === "ADMIN_REQUIRED" || error.code === "PLAY_RESTRICTED" ? 403 :
         error.code.endsWith("_NOT_FOUND") ? 404 : 400;
       return send(response, status, { error: error.code, message: error.message });
