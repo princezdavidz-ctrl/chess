@@ -402,7 +402,7 @@ const server = createServer(async (request, response) => {
       return send(response, 201, game);
     }
 
-    const match = url.pathname.match(/^\/games\/([a-f0-9-]+)(?:\/(moves|resign|draw-offers|draw-acceptance))?$/i);
+    const match = url.pathname.match(/^\/games\/([a-f0-9-]+)(?:\/(moves|resign|draw-offers|draw-acceptance|draw-claims))?$/i);
     if (!match) return send(response, 404, { error: "NOT_FOUND", message: "Route not found." });
     const user = requireAuth(request);
     const gameId = match[1];
@@ -430,6 +430,7 @@ const server = createServer(async (request, response) => {
       else if (action === "resign") updated = await games.resign(gameId, user.id, expectedVersion);
       else if (action === "draw-offers") updated = await games.offerDraw(gameId, user.id, expectedVersion);
       else if (action === "draw-acceptance") updated = await games.acceptDraw(gameId, user.id, expectedVersion);
+      else if (action === "draw-claims") updated = await games.claimDraw(gameId, user.id, expectedVersion);
       if (updated) {
         if (updated.phase === "completed") await processCompletedChallengeGame(updated.id);
         return send(response, 200, updated);
@@ -563,6 +564,8 @@ io.on("connection", (socket) => {
     (gameId, version) => games.acceptDraw(gameId, user.id, version)));
   socket.on("game:resign", (raw: unknown, ack?: Ack) => mutate(raw, ack,
     (gameId, version) => games.resign(gameId, user.id, version)));
+  socket.on("game:draw:claim", (raw: unknown, ack?: Ack) => mutate(raw, ack,
+    (gameId, version) => games.claimDraw(gameId, user.id, version)));
   socket.on("game:leave", (raw: unknown) => {
     const gameId = asObject(raw).gameId;
     if (typeof gameId === "string") void socket.leave(roomFor(gameId));
