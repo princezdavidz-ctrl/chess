@@ -1,0 +1,40 @@
+# Chess Underground
+
+Chess Underground is a Flutter-based online chess competition platform. Players can create or accept human challenges, practise against computer opponents, and compete across Bullet, Blitz, Rapid, and Classical formats.
+
+## Development safety
+
+- Development uses simulated credits only.
+- No real deposits, withdrawals, or cash-value balances are enabled.
+- Real-money competition remains disabled until legal classification, licensing, payment, custody/escrow, KYC/age, AML, and consumer-protection requirements have been reviewed and approved.
+- The backend is authoritative for legal moves, clocks, match results, and all wallet/settlement operations.
+- AI opponents are practice-only and cannot enter stake-based matches.
+
+## Repository layout
+
+- `mobile/`: Flutter client.
+- `backend/`: Node.js/TypeScript API and real-time game server.
+- `database/`: database migrations and seed data.
+- `admin/`: future administration console.
+- `docs/`: architecture, game rules, engine integration, and settlement specifications.
+
+## Initial product decisions
+
+- Board orientation automatically follows the player's colour.
+- Opponents include human players and computer AI; AI is practice-only.
+- Ratings are separate for Bullet, Blitz, Rapid, and Classical.
+- Drawn stake matches refund both players' reserved simulated credits in full.
+- Commission rules will be configurable and disclosed before any real-money launch.
+
+## Planned implementation sequence
+
+1. Repository foundation and Flutter app shell.
+2. Chess engine evaluation and integration behind a domain interface.
+3. Server-authoritative chess validation and clocks.
+4. Online matchmaking and reconnect handling.
+5. Challenge marketplace and simulated wallet reservations.
+6. Ratings, history, leaderboard, and practice AI.
+7. Admin, dispute, anti-cheat, and compliance readiness.
+8. Integration verification and merge.
+
+See [Architecture](docs/architecture.md) and [Chess engine integration plan](docs/chess-engine-integration.md).
