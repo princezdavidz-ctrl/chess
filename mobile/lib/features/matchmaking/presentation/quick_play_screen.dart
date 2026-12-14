@@ -37,6 +37,8 @@ class _QuickPlayScreenState extends State<QuickPlayScreen> {
       setState(() {
         _status = result['status']?.toString() ?? 'idle';
         _queueId = result['queueId']?.toString();
+        if (result['initialTimeMs'] is num) _initialTimeMs = (result['initialTimeMs'] as num).toInt();
+        if (result['incrementMs'] is num) _incrementMs = (result['incrementMs'] as num).toInt();
         final createdAt = result['createdAt']?.toString();
         _queuedAt = createdAt == null ? null : DateTime.tryParse(createdAt);
         if (_status == 'waiting' || _status == 'matching') {
@@ -76,6 +78,8 @@ class _QuickPlayScreenState extends State<QuickPlayScreen> {
       setState(() {
         _status = result['status']?.toString() ?? 'waiting';
         _queueId = result['queueId']?.toString();
+        if (result['initialTimeMs'] is num) _initialTimeMs = (result['initialTimeMs'] as num).toInt();
+        if (result['incrementMs'] is num) _incrementMs = (result['incrementMs'] as num).toInt();
         _queuedAt = DateTime.now();
       });
       await _openIfMatched(result);
