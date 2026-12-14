@@ -106,7 +106,7 @@ const server = createServer(async (request, response) => {
         return send(response, 200, await marketplace.getWallet(user.id, walletMatch[1]));
       }
       if (url.pathname === "/challenges" && request.method === "GET") {
-        return send(response, 200, { challenges: await marketplace.listChallenges(user.id, Number(url.searchParams.get("limit") ?? 50), url.searchParams.get("currency") ?? "KES") });
+        const requestedLimit = Number(url.searchParams.get("limit") ?? 50);\n        const limit = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, Math.trunc(requestedLimit))) : 50;\n        return send(response, 200, { challenges: await marketplace.listChallenges(user.id, limit, url.searchParams.get("currency") ?? "KES") });
       }
       if (url.pathname === "/challenges" && request.method === "POST") {
         const body = await readJson(request);
