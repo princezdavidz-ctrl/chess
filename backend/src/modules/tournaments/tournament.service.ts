@@ -131,6 +131,16 @@ export class TournamentService {
     return result.rows[0];
   }
 
+  async getPlayerRegistration(userId: string, tournamentId: string) {
+    const tournament = await this.pool.query("SELECT id FROM chess_tournaments WHERE id=$1 AND status NOT IN ('draft','cancelled')",[tournamentId]);
+    if (!tournament.rows[0]) throw new TournamentError("TOURNAMENT_NOT_FOUND","Tournament was not found.");
+    const result = await this.pool.query(
+      "SELECT status,registered_at FROM chess_tournament_players WHERE tournament_id=$1 AND user_id=$2",
+      [tournamentId,userId],
+    );
+    return {registered:!!result.rows[0],status:result.rows[0]?.status ?? null,registeredAt:result.rows[0]?.registered_at ?? null};
+  }
+
   async register(userId: string, tournamentId: string) {
     const client = await this.pool.connect();
     try {
