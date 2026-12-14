@@ -2,7 +2,9 @@ import { createServer } from "node:http";
 import { GameServiceError, GameSessionService, PersistentGameSessionService, PostgresGameRepository } from "./modules/chess";
 
 const port = Number(process.env.PORT ?? 3000);
-const games = process.env.DATABASE_URL\n  ? new PersistentGameSessionService(PostgresGameRepository.fromConnectionString(process.env.DATABASE_URL))\n  : new GameSessionService();
+const games = process.env.DATABASE_URL
+  ? new PersistentGameSessionService(PostgresGameRepository.fromConnectionString(process.env.DATABASE_URL))
+  : new GameSessionService();
 
 async function readJson(request: import("node:http").IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
