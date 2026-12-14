@@ -69,6 +69,47 @@ class MarketplaceApi {
     return decoded;
   }
 
+
+  Future<Map<String, dynamic>> _publicPost(
+    String path,
+    Map<String, dynamic> body,
+  ) async {
+    final response = await _client.post(
+      Uri.parse('$_baseUrl$path'),
+      headers: const {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      body: jsonEncode(body),
+    );
+    final decoded = response.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw MarketplaceApiException(
+        decoded['message']?.toString() ?? 'Authentication request failed.',
+      );
+    }
+    final accessToken = decoded['accessToken'];
+    final refreshToken = decoded['refreshToken'];
+    if (accessToken is String) await _storage.write(key: 'access_token', value: accessToken);
+    if (refreshToken is String) await _storage.write(key: 'refresh_token', value: refreshToken);
+    return decoded;
+  }
+
+  Future<void> login(String identifier, String password) async {
+    await _publicPost('/auth/login', {'identifier': identifier, 'password': password});
+  }
+
+  Future<void> register({
+    required String email,
+    required String username,
+    required String password,
+  }) async {
+    await _publicPost('/auth/register', {
+      'email': email,
+      'username': username,
+      'password': password,
+    });
+  }
+
   Future<Map<String, dynamic>> wallet(String currencyCode) =>
       _request('GET', '/wallet/$currencyCode');
 
