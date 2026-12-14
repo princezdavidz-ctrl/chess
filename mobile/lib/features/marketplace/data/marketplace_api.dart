@@ -157,5 +157,23 @@ class MarketplaceApi {
     await _request('POST', '/challenges/$challengeId/cancel');
   }
 
+  Future<List<Map<String, dynamic>>> myRatings() async {
+    final result = await _request('GET', '/ratings/me');
+    return (result['ratings'] as List<dynamic>? ?? const [])
+        .cast<Map<String, dynamic>>();
+  }
+
+  Future<List<Map<String, dynamic>>> leaderboard(String category) async {
+    final result = await _request('GET', '/leaderboards?category=$category&limit=50');
+    return (result['players'] as List<dynamic>? ?? const [])
+        .cast<Map<String, dynamic>>();
+  }
+
+  Future<List<Map<String, dynamic>>> matchHistory() async {
+    final result = await _request('GET', '/games/history?limit=50');
+    return (result['matches'] as List<dynamic>? ?? const [])
+        .cast<Map<String, dynamic>>();
+  }
+
   void dispose() => _client.close();
 }
