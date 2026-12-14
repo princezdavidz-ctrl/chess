@@ -137,7 +137,10 @@ export class MatchmakingService {
     const result = await this.pool.query(
       `SELECT q.id,q.status,q.matched_game_id,q.rating_category,q.initial_time_ms,q.increment_ms,q.created_at
        FROM chess_matchmaking_queue q
-       WHERE q.user_id=$1 AND q.status IN ('waiting','matching','matched')
+       LEFT JOIN chess_games g ON g.id=q.matched_game_id
+       WHERE q.user_id=$1 AND (
+         q.status IN ('waiting','matching') OR (q.status='matched' AND g.status='active')
+       )
        ORDER BY q.created_at DESC LIMIT 1`,
       [userId],
     );
