@@ -77,7 +77,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                   DropdownMenuItem(value: 180000, child: Text('3 minutes · Blitz')),
                   DropdownMenuItem(value: 300000, child: Text('5 minutes · Blitz')),
                   DropdownMenuItem(value: 600000, child: Text('10 minutes · Rapid')),
-                  DropdownMenuItem(value: 1800000, child: Text('30 minutes · Classical')),
+                  DropdownMenuItem(value: 1800000, child: Text('30 minutes · Rapid')),
+                  DropdownMenuItem(value: 5400000, child: Text('90 minutes · Classical')),
                 ],
                 onChanged: (value) => setDialogState(() {
                   if (value != null) initialTimeMs = value;
