@@ -164,6 +164,17 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
     reasonController.dispose();
   }
 
+  Future<void> _revokeSanction(String id) async {
+    final note = await _noteDialog('Why is this sanction being revoked?');
+    if (note == null) return;
+    try {
+      await _api.revokeSanction(id, note);
+      await _refresh();
+    } catch (error) {
+      if (mounted) _message(error.toString());
+    }
+  }
+
   void _message(String value) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
@@ -238,6 +249,7 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
           final reports = data['reports'] as List<dynamic>? ?? const [];
           final disputes = data['disputes'] as List<dynamic>? ?? const [];
           final signals = data['signals'] as List<dynamic>? ?? const [];
+          final sanctions = data['sanctions'] as List<dynamic>? ?? const [];
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
@@ -276,6 +288,13 @@ class _AdminModerationScreenState extends State<AdminModerationScreen> {
                     TextButton(onPressed: () => _review('signal', row['id'].toString(), 'cleared'), child: const Text('Clear')),
                     TextButton(onPressed: () => _review('signal', row['id'].toString(), 'actioned'), child: const Text('Actioned')),
                     TextButton(onPressed: () => _issueSanction(row['player_user_id'].toString(), row['player_username'].toString()), child: const Text('Player action')),
+                  ],
+                )),
+                _section('Active sanctions', sanctions, (row) => _actionRow(
+                  '@${row['player_username']} · ${row['sanction_type']}',
+                  '${row['reason']} · ${row['expires_at'] ?? 'No expiry'}',
+                  [
+                    TextButton(onPressed: () => _revokeSanction(row['id'].toString()), child: const Text('Revoke')),
                   ],
                 )),
                 const SizedBox(height: 20),
