@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'features/chess_game/presentation/chess_practice_screen.dart';
+import 'features/auth/presentation/player_auth_screen.dart';
 import 'features/marketplace/presentation/marketplace_screen.dart';
 
 void main() {
@@ -82,6 +83,14 @@ class FoundationScreen extends StatelessWidget {
                   label: const Text('Open chessboard preview'),
                 ),
                 const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<bool>(builder: (_) => const PlayerAuthScreen()),
+                  ),
+                  icon: const Icon(Icons.person_outline),
+                  label: const Text('Sign in / create account'),
+                ),
+                const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(builder: (_) => const MarketplaceScreen()),
