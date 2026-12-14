@@ -68,11 +68,11 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
         throw Exception('Your session has expired. Sign in again.');
       }
       final profile = jsonDecode(profileResponse.body) as Map<String, dynamic>;
-      final user = profile['user'] is Map<String, dynamic>
-          ? profile['user'] as Map<String, dynamic>
-          : profile;
-      _userId = (user['id'] ?? user['userId'])?.toString();
-      final snapshot = await _getGame(token);\n      if (!(snapshot['players'] as List<dynamic>).any((p) => p is Map && p['userId'] == _userId)) {\n        throw Exception('This account is not a player in this match.');\n      }
+      _userId = profile['id']?.toString();
+      final snapshot = await _getGame(token);
+      if (!(snapshot['players'] as List<dynamic>).any((p) => p is Map && p['userId'] == _userId)) {
+        throw Exception('This account is not a player in this match.');
+      }
       if (!mounted) return;
       setState(() => _game = snapshot);
       final socket = io.io(
@@ -188,7 +188,9 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
     final mySeat = players.whereType<Map>().cast<Map>().where((p) => p['userId'] == _userId).toList();
     final myColor = mySeat.isEmpty ? 'w' : mySeat.first['color']?.toString() ?? 'w';
     final opponent = players.whereType<Map>().cast<Map>().where((p) => p['userId'] != _userId).toList();
-    final opponentId = opponent.isEmpty ? 'Opponent' : opponent.first['userId'].toString();\n    final opponentColor = myColor == 'w' ? 'b' : 'w';
+    final opponentId = opponent.isEmpty ? 'Opponent' : opponent.first['userId'].toString();
+    final opponentColor = myColor == 'w' ? 'b' : 'w';
+    final opponentColor = myColor == 'w' ? 'b' : 'w';
     final fen = game?['fen']?.toString() ?? 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
     final completed = game?['phase'] == 'completed';
     final activeColor = (game?['clock'] as Map<String, dynamic>?)?['activeColor'];
