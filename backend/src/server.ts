@@ -1,8 +1,8 @@
 import { createServer } from "node:http";
-import { GameServiceError, GameSessionService } from "./modules/chess";
+import { GameServiceError, GameSessionService, PersistentGameSessionService, PostgresGameRepository } from "./modules/chess";
 
 const port = Number(process.env.PORT ?? 3000);
-const games = new GameSessionService();
+const games = process.env.DATABASE_URL\n  ? new PersistentGameSessionService(PostgresGameRepository.fromConnectionString(process.env.DATABASE_URL))\n  : new GameSessionService();
 
 async function readJson(request: import("node:http").IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
@@ -38,7 +38,7 @@ const server = createServer(async (request, response) => {
     if (request.method === "POST" && url.pathname === "/games") {
       const body = await readJson(request);
       const timeControl = body.timeControl as { initialTimeMs: number; incrementMs: number } | undefined;
-      const game = games.createGame({
+      const game = await games.createGame({
         whiteUserId: String(body.whiteUserId ?? ""),
         blackUserId: String(body.blackUserId ?? ""),
         timeControl: timeControl ?? { initialTimeMs: 300_000, incrementMs: 0 },
@@ -51,20 +51,20 @@ const server = createServer(async (request, response) => {
     const gameId = match[1];
     const action = match[2];
 
-    if (request.method === "GET" && !action) return send(response, 200, games.getGame(gameId));
+    if (request.method === "GET" && !action) return send(response, 200, await games.getGame(gameId));
     if (request.method === "POST" && action) {
       const body = await readJson(request);
       const userId = String(body.userId ?? "");
       const expectedVersion = Number(body.expectedVersion);
       if (action === "moves") {
-        return send(response, 200, games.submitMove({
+        return send(response, 200, await games.submitMove({
           gameId, userId, expectedVersion,
           move: body.move as { from: string; to: string; promotion?: "q" | "r" | "b" | "n" },
         }));
       }
-      if (action === "resign") return send(response, 200, games.resign(gameId, userId, expectedVersion));
-      if (action === "draw-offers") return send(response, 200, games.offerDraw(gameId, userId, expectedVersion));
-      if (action === "draw-acceptance") return send(response, 200, games.acceptDraw(gameId, userId, expectedVersion));
+      if (action === "resign") return send(response, 200, await games.resign(gameId, userId, expectedVersion));
+      if (action === "draw-offers") return send(response, 200, await games.offerDraw(gameId, userId, expectedVersion));
+      if (action === "draw-acceptance") return send(response, 200, await games.acceptDraw(gameId, userId, expectedVersion));
     }
     return send(response, 405, { error: "METHOD_NOT_ALLOWED", message: "Method not allowed." });
   } catch (error) {
