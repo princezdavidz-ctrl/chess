@@ -114,7 +114,7 @@ export class TournamentService {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
-      const current = await client.query("SELECT status,starts_at,registration_closes_at,max_players FROM chess_tournaments WHERE id=$1 FOR UPDATE",[tournamentId]);
+      const current = await client.query("SELECT status,starts_at,registration_closes_at,max_players,format,prize_pool_minor FROM chess_tournaments WHERE id=$1 FOR UPDATE",[tournamentId]);
       if (!current.rows[0]) throw new TournamentError("TOURNAMENT_NOT_FOUND","Tournament was not found.");
       const prior = current.rows[0].status as string;
       const allowed: Record<string,string[]> = {
@@ -134,7 +134,7 @@ export class TournamentService {
         if (Number(count.rows[0].total) < 2) throw new TournamentError("NOT_ENOUGH_PLAYERS","At least two registered players are required.");
       }
       let winnerUserId: string | null = null;
-      let prizeStatus = "not_configured";
+      let prizeStatus: string | null = null;
       if (status === "completed") {
         const unfinished = await client.query(
           `SELECT count(*)::int AS total FROM chess_tournament_pairings p
@@ -179,7 +179,7 @@ export class TournamentService {
         }
       }
       const updated = await client.query(
-        "UPDATE chess_tournaments SET status=$2,winner_user_id=COALESCE($3,winner_user_id),prize_status=$4,updated_at=now() WHERE id=$1 RETURNING *",
+        "UPDATE chess_tournaments SET status=$2,winner_user_id=COALESCE($3,winner_user_id),prize_status=COALESCE($4,prize_status),updated_at=now() WHERE id=$1 RETURNING *",
         [tournamentId,status,winnerUserId,prizeStatus]);
       await client.query("INSERT INTO tournament_admin_audit(tournament_id,admin_user_id,action,details) VALUES($1,$2,'status_changed',$3::jsonb)",
         [tournamentId,adminId,JSON.stringify({from:prior,to:status})]);
