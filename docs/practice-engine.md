@@ -32,5 +32,5 @@ Example response:
 - The endpoint accepts a FEN, not a user identity or wallet instruction.
 - Invalid positions and already-completed positions return HTTP 400.
 - This is a lightweight baseline engine, not Stockfish strength. Advanced is deeper search, not a calibrated Elo level.
-- The current Flutter practice board still needs its FEN/move adapter wired to this endpoint before the player can use the computer opponent in-app.
+- The Flutter practice screen now sends its current FEN to this endpoint after each human move, applies the returned FEN, and exposes Beginner, Intermediate and Advanced difficulty selection.
 - Apply normal API rate limiting before exposing this endpoint publicly at scale.
