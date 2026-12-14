@@ -18,6 +18,13 @@ class _TournamentScreenState extends State<TournamentScreen>{
     if(d==null)return 'Date to be announced';
     return d.day.toString()+'/'+d.month.toString()+'/'+d.year.toString()+' · '+d.hour.toString().padLeft(2,'0')+':'+d.minute.toString().padLeft(2,'0');
   }
+  String _duration(Object? start,Object? end){
+    final a=DateTime.tryParse(start?.toString()??'');
+    final b=DateTime.tryParse(end?.toString()??'');
+    if(a==null||b==null)return 'Duration not set';
+    final days=(b.difference(a).inMinutes/1440).ceil();
+    return days.toString()+' day'+(days==1?'':'s');
+  }
   @override
   void dispose(){_api.dispose();super.dispose();}
   @override
@@ -39,7 +46,7 @@ class _TournamentScreenState extends State<TournamentScreen>{
             if((t['description']?.toString()??'').isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(t['description'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70))),
             const SizedBox(height:12),
             _Meta(icon:Icons.calendar_today,label:'Starts '+_date(t['starts_at'])),
-            _Meta(icon:Icons.event_available,label:'Ends '+_date(t['ends_at'])),
+            _Meta(icon:Icons.event_available,label:'Ends '+_date(t['ends_at'])+' · '+_duration(t['starts_at'],t['ends_at'])),
             _Meta(icon:Icons.public,label:t['visibility']=='global'?'Global tournament':'Private tournament'),
             _Meta(icon:Icons.confirmation_number_outlined,label:t['entry_mode']=='paid'?'Entry '+(((t['entry_fee_minor'] as num?)?.toInt()??0)/100).toStringAsFixed(2)+' '+(t['currency_code']??''):'Free entry'),
             _Meta(icon:Icons.emoji_events_outlined,label:'Prize '+(((t['prize_pool_minor'] as num?)?.toInt()??0)/100).toStringAsFixed(2)+' '+(t['currency_code']??'')),
