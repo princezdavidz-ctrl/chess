@@ -9,6 +9,7 @@ import { ProfileReplayService } from "./modules/profiles/profile-replay.service"
 import { FairPlayAdminService, ModerationError } from "./modules/moderation/fair-play-admin.service";
 import { TournamentError, TournamentService } from "./modules/tournaments/tournament.service";
 import { TournamentEngineService } from "./modules/tournaments/tournament-engine.service";
+import { PracticeEngineService } from "./modules/chess/practice-engine.service";
 
 const port = Number(process.env.PORT ?? 3000);
 const databaseUrl = process.env.DATABASE_URL;
@@ -30,6 +31,7 @@ const profileReplay = authPool ? new ProfileReplayService(authPool) : null;
 const moderation = authPool ? new FairPlayAdminService(authPool) : null;
 const tournaments = authPool ? new TournamentService(authPool) : null;
 const tournamentEngine = authPool ? new TournamentEngineService(authPool) : null;
+const practiceEngine = new PracticeEngineService();
 
 async function processCompletedChallengeGame(gameId: string): Promise<void> {
   if (!marketplace || !ratings) return;
@@ -97,6 +99,16 @@ const server = createServer(async (request, response) => {
         realMoneyEnabled: false, persistence: databaseUrl ? "postgresql" : "in-memory",
         authentication: auth ? "enabled" : "unavailable_without_database",
       });
+    }
+
+    if (url.pathname === "/practice/engine-move" && request.method === "POST") {
+      const body = await readJson(request);
+      try {
+        return send(response, 200, practiceEngine.getMove(body.fen, body.difficulty));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Invalid practice position.";
+        return send(response, 400, { error: "INVALID_PRACTICE_POSITION", message });
+      }
     }
 
     if (url.pathname.startsWith("/auth/")) {
