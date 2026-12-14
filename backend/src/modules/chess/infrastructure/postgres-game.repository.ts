@@ -1,6 +1,6 @@
 import { Pool, type PoolClient } from "pg";
 import { Chess } from "chess.js";
-import type { GameSnapshot, PlayerSeat } from "./game-session.service";
+import type { GameResultReason, GameSnapshot, PlayerSeat } from "./game-session.service";
 import { GameRepositoryConflictError, type GameRepository } from "./game.repository";
 
 interface GameRow {
