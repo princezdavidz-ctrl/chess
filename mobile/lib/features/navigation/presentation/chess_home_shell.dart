@@ -5,6 +5,7 @@ import '../marketplace/presentation/marketplace_screen.dart';
 import '../ratings/presentation/competitive_stats_screen.dart';
 import '../tournaments/presentation/tournament_screen.dart';
 import '../chess_game/presentation/chess_practice_screen.dart';
+import '../../matchmaking/presentation/quick_play_screen.dart';
 
 class ChessHomeShell extends StatefulWidget {
   const ChessHomeShell({super.key});
@@ -78,7 +79,7 @@ class _LobbyTab extends StatelessWidget {
               icon: Icons.bolt,
               title: 'Quick Play',
               subtitle: 'Find a human opponent by rating and time control.',
-              onTap: () => onNavigate(1),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const QuickPlayScreen())),
             ),
             _LobbyAction(
               icon: Icons.groups_outlined,
