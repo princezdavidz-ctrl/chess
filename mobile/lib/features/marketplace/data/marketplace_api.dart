@@ -96,7 +96,13 @@ class MarketplaceApi {
       body: body,
     );
 
-    var token = await _token();
+    String token;
+    try {
+      token = await _token();
+    } catch (_) {
+      if (!await _refreshSession()) rethrow;
+      token = await _token();
+    }
     var response = await sendWithToken(token);
     if (response.statusCode == 401 && await _refreshSession()) {
       token = await _token();
