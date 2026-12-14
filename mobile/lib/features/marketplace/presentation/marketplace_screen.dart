@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../data/marketplace_api.dart';
 import '../../chess_game/presentation/online_match_screen.dart';
-import '../../chess_game/presentation/online_match_screen.dart';
 
 class MarketplaceScreen extends StatefulWidget {
   const MarketplaceScreen({super.key});
