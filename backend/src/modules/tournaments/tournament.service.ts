@@ -229,7 +229,7 @@ export class TournamentService {
   }
 
   async getPlayerRegistration(userId: string, tournamentId: string) {
-    const tournament = await this.pool.query("SELECT id FROM chess_tournaments WHERE id=$1 AND status NOT IN ('draft','cancelled')",[tournamentId]);
+    const tournament = await this.pool.query("SELECT id FROM chess_tournaments WHERE id=$1 AND visibility='global' AND status NOT IN ('draft','cancelled')",[tournamentId]);
     if (!tournament.rows[0]) throw new TournamentError("TOURNAMENT_NOT_FOUND","Tournament was not found.");
     const result = await this.pool.query(
       "SELECT status,registered_at FROM chess_tournament_players WHERE tournament_id=$1 AND user_id=$2",
@@ -243,10 +243,11 @@ export class TournamentService {
     try {
       await client.query("BEGIN");
       const locked = await client.query(
-        `SELECT status,registration_closes_at,max_players,entry_mode,entry_fee_minor,currency_code,
+        `SELECT status,registration_closes_at,max_players,entry_mode,entry_fee_minor,currency_code,visibility,
           platform_fee_bps,platform_account_code FROM chess_tournaments WHERE id=$1 FOR UPDATE`,[tournamentId]);
       const tournament = locked.rows[0];
       if (!tournament) throw new TournamentError("TOURNAMENT_NOT_FOUND","Tournament was not found.");
+      if (tournament.visibility !== "global") throw new TournamentError("TOURNAMENT_NOT_FOUND","Tournament was not found.");
       if (tournament.status !== "registration_open" || new Date(tournament.registration_closes_at).getTime() <= Date.now()) {
         throw new TournamentError("REGISTRATION_CLOSED","This tournament is not accepting registrations.");
       }
