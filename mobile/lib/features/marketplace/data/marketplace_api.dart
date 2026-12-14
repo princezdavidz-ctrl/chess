@@ -188,6 +188,40 @@ class MarketplaceApi {
   Future<Map<String, dynamic>> matchReplay(String gameId) =>
       _request('GET', '/games/$gameId/replay');
 
+  Future<List<Map<String, dynamic>>> tournaments() async {
+    final result = await _request('GET', '/tournaments');
+    return (result['tournaments'] as List<dynamic>? ?? const [])
+        .cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> tournament(String id) async {
+    final result = await _request('GET', '/tournaments/$id');
+    return Map<String, dynamic>.from(result['tournament'] as Map);
+  }
+
+  Future<Map<String, dynamic>> tournamentRegistration(String id) =>
+      _request('GET', '/tournaments/$id/registration');
+
+  Future<void> registerForTournament(String id) async {
+    await _request('POST', '/tournaments/$id/register');
+  }
+
+  Future<void> withdrawFromTournament(String id) async {
+    await _request('POST', '/tournaments/$id/withdraw');
+  }
+
+  Future<List<Map<String, dynamic>>> tournamentRounds(String id) async {
+    final result = await _request('GET', '/tournaments/$id/rounds');
+    return (result['rounds'] as List<dynamic>? ?? const [])
+        .cast<Map<String, dynamic>>();
+  }
+
+  Future<List<Map<String, dynamic>>> tournamentStandings(String id) async {
+    final result = await _request('GET', '/tournaments/$id/standings');
+    return (result['standings'] as List<dynamic>? ?? const [])
+        .cast<Map<String, dynamic>>();
+  }
+
   Future<void> reportGame(String gameId, String category, String details) async {
     await _request('POST', '/games/$gameId/reports', body: {
       'category': category, 'details': details,
