@@ -117,6 +117,21 @@ class MarketplaceApi {
     });
   }
 
+  Future<Map<String, dynamic>> joinMatchmaking({
+    required int initialTimeMs,
+    int incrementMs = 0,
+  }) => _request('POST', '/matchmaking/join', body: {
+        'initialTimeMs': initialTimeMs,
+        'incrementMs': incrementMs,
+      });
+
+  Future<Map<String, dynamic>> matchmakingStatus() =>
+      _request('GET', '/matchmaking/status');
+
+  Future<void> cancelMatchmaking() async {
+    await _request('POST', '/matchmaking/cancel');
+  }
+
   Future<void> ensureWallet(String currencyCode) async {
     await _request('POST', '/wallet/$currencyCode');
   }
