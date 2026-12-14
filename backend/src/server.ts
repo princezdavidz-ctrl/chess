@@ -198,7 +198,7 @@ const server = createServer(async (request, response) => {
       if (!game.players.some((player) => player.userId === user.id)) {
         return send(response, 403, { error: "NOT_A_PLAYER", message: "Only players in this game may view it." });
       }
-      if (game.phase === "completed") await marketplace?.settleGameIfChallenge(game.id, Number(process.env.PLATFORM_COMMISSION_BPS ?? 0));
+      if (game.phase === "completed") await processCompletedChallengeGame(game.id);
       return send(response, 200, game);
     }
     if (request.method === "POST" && action) {
@@ -315,7 +315,7 @@ io.on("connection", (socket) => {
       if (!/^[a-f0-9-]{36}$/i.test(gameId)) throw new GameServiceError("INVALID_GAME_ID", "A valid gameId is required.");
       if (!socket.rooms.has(roomFor(gameId))) throw new GameServiceError("GAME_ROOM_REQUIRED", "Join this game before sending live actions.");
       const snapshot = await operation(gameId, readVersion(body.expectedVersion), body);
-      if (snapshot.phase === "completed") await marketplace?.settleGameIfChallenge(snapshot.id, Number(process.env.PLATFORM_COMMISSION_BPS ?? 0));
+      if (snapshot.phase === "completed") await processCompletedChallengeGame(snapshot.id);
       io.to(roomFor(gameId)).emit("game:state", snapshot);
       ack?.({ ok: true, game: snapshot });
     } catch (error) {
