@@ -140,7 +140,7 @@ const server = createServer(async (request, response) => {
       return send(response, 404, { error: "NOT_FOUND", message: "Marketplace route not found." });
     }
 
-    const publicProfileMatch = url.pathname.match(/^\\/players\\/([a-f0-9-]+)\\/profile$/i);
+    const publicProfileMatch = url.pathname.match(/^\/players\/([a-f0-9-]+)\/profile$/i);
     if (publicProfileMatch && request.method === "GET") {
       requireAuth(request);
       if (!profileReplay) return send(response, 503, { error: "PROFILES_UNAVAILABLE", message: "Configure PostgreSQL first." });
@@ -149,7 +149,7 @@ const server = createServer(async (request, response) => {
       return send(response, 200, profile);
     }
 
-    const replayMatch = url.pathname.match(/^\\/games\\/([a-f0-9-]+)\\/replay$/i);
+    const replayMatch = url.pathname.match(/^\/games\/([a-f0-9-]+)\/replay$/i);
     if (replayMatch && request.method === "GET") {
       requireAuth(request);
       if (!profileReplay) return send(response, 503, { error: "REPLAY_UNAVAILABLE", message: "Configure PostgreSQL first." });
