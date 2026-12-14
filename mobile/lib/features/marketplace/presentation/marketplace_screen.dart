@@ -21,6 +21,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   }
 
   Future<_MarketplaceData> _load() async {
+    await _api.ensureWallet('KES');
     final values = await Future.wait<dynamic>([
       _api.wallet('KES'),
       _api.challenges(),
