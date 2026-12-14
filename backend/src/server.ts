@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { Server as SocketIOServer, type Socket } from "socket.io";
 import { Pool } from "pg";
+import { MarketplaceError, MarketplaceService } from "./modules/marketplace/marketplace.service";
 import { AuthError, AuthService } from "./modules/auth";
 import { GameServiceError, GameSessionService, PersistentGameSessionService, PostgresGameRepository } from "./modules/chess";
 
@@ -18,6 +19,7 @@ if (databaseUrl && (!authSecret || authSecret.length < 32)) {
   throw new Error("Set AUTH_ACCESS_SECRET to a random secret of at least 32 characters when DATABASE_URL is configured.");
 }
 const auth = authPool && authSecret ? new AuthService(authPool, authSecret) : null;
+const marketplace = authPool ? new MarketplaceService(authPool) : null;
 
 async function readJson(request: import("node:http").IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
@@ -89,6 +91,40 @@ const server = createServer(async (request, response) => {
       return send(response, 404, { error: "NOT_FOUND", message: "Authentication route not found." });
     }
 
+    if (url.pathname.startsWith("/wallet") || url.pathname.startsWith("/challenges")) {
+      if (!marketplace) return send(response, 503, { error: "MARKETPLACE_UNAVAILABLE", message: "Configure PostgreSQL before using the marketplace." });
+      const user = requireAuth(request);
+      if (url.pathname === "/wallet/development-credits" && request.method === "POST") {
+        const body = await readJson(request);
+        return send(response, 200, await marketplace.issueDevelopmentCredits(user.id, String(body.currencyCode ?? ""), body.amountMinor));
+      }
+      const walletMatch = url.pathname.match(/^\\/wallet\\/([A-Z]{3})$/i);
+      if (walletMatch && request.method === "GET") {
+        return send(response, 200, await marketplace.getWallet(user.id, walletMatch[1]));
+      }
+      if (url.pathname === "/challenges" && request.method === "GET") {
+        return send(response, 200, { challenges: await marketplace.listChallenges(user.id, Number(url.searchParams.get("limit") ?? 50)) });
+      }
+      if (url.pathname === "/challenges" && request.method === "POST") {
+        const body = await readJson(request);
+        return send(response, 201, await marketplace.createChallenge(user.id, {
+          stakeMinor: body.stakeMinor, currencyCode: body.currencyCode,
+          initialTimeMs: body.initialTimeMs, incrementMs: body.incrementMs,
+          expiresInMinutes: body.expiresInMinutes,
+        }));
+      }
+      const challengeMatch = url.pathname.match(/^\\/challenges\\/([a-f0-9-]+)(?:\\/(accept|cancel))?$/i);
+      if (challengeMatch && request.method === "POST") {
+        const challengeId = challengeMatch[1];
+        if (challengeMatch[2] === "accept") return send(response, 200, await marketplace.acceptChallenge(user.id, challengeId));
+        if (challengeMatch[2] === "cancel") {
+          await marketplace.cancelChallenge(user.id, challengeId);
+          return send(response, 200, { success: true });
+        }
+      }
+      return send(response, 404, { error: "NOT_FOUND", message: "Marketplace route not found." });
+    }
+
     if (url.pathname === "/games" && request.method === "POST") {
       const user = requireAuth(request);
       const body = await readJson(request);
@@ -134,7 +170,7 @@ const server = createServer(async (request, response) => {
         error.code === "AUTH_UNAVAILABLE" ? 503 : error.code === "USER_NOT_FOUND" ? 404 : 400;
       return send(response, status, { error: error.code, message: error.message });
     }
-    if (error instanceof GameServiceError) {
+    if (error instanceof MarketplaceError) {\n      const status = error.code === "WALLET_NOT_FOUND" || error.code === "CHALLENGE_UNAVAILABLE" ? 404 :\n        error.code === "INSUFFICIENT_CREDITS" ? 409 : 400;\n      return send(response, status, { error: error.code, message: error.message });\n    }\n    if (error instanceof GameServiceError) {
       const status = error.code === "GAME_NOT_FOUND" ? 404 : error.code === "STALE_VERSION" ? 409 :
         error.code === "NOT_A_PLAYER" ? 403 : 400;
       return send(response, status, { error: error.code, message: error.message });
