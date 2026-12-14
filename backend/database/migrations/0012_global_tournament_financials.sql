@@ -11,6 +11,8 @@ ALTER TABLE chess_tournaments
   ADD COLUMN IF NOT EXISTS prize_status TEXT NOT NULL DEFAULT 'not_configured',
   ADD COLUMN IF NOT EXISTS winner_user_id UUID REFERENCES app_users(id) ON DELETE RESTRICT;
 
+UPDATE chess_tournaments SET entry_mode=CASE WHEN entry_fee_minor>0 THEN 'paid' ELSE 'free' END;
+
 ALTER TABLE chess_tournaments
   DROP CONSTRAINT IF EXISTS chess_tournaments_visibility_check,
   ADD CONSTRAINT chess_tournaments_visibility_check CHECK (visibility IN ('global','private')),
@@ -40,7 +42,7 @@ CREATE TABLE IF NOT EXISTS tournament_financial_ledger (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   tournament_id UUID NOT NULL REFERENCES chess_tournaments(id) ON DELETE RESTRICT,
   user_id UUID REFERENCES app_users(id) ON DELETE RESTRICT,
-  event_type TEXT NOT NULL CHECK (event_type IN ('free_registration','entry_payment','platform_fee_allocation','prize_commitment','prize_winner_selected','entry_refund')),
+  event_type TEXT NOT NULL CHECK (event_type IN ('free_registration','entry_payment','platform_fee_allocation','platform_fee_reversal','prize_commitment','prize_winner_selected','entry_refund')),
   currency_code CHAR(3) NOT NULL,
   gross_amount_minor BIGINT NOT NULL DEFAULT 0 CHECK (gross_amount_minor >= 0),
   platform_fee_minor BIGINT NOT NULL DEFAULT 0 CHECK (platform_fee_minor >= 0),

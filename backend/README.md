@@ -187,3 +187,8 @@ The backend includes an isolated Daraja sandbox adapter. Configure `DARAJA_ENV=s
 - `POST /payments/mpesa/callback` — Daraja callback receiver.
 
 Apply migration 0011 after 0010. This sandbox integration writes payment-intent records only. It never credits simulated wallets, creates stake funds, or enables withdrawals. No live Daraja host is implemented. Do not put credentials in GitHub or client code.
+
+
+## Tournament finance and global schedules
+
+Apply database migrations in order through `database/migrations/0012_global_tournament_financials.sql`. See the root `docs/tournament-crm.md` for global tournament configuration, simulated entry accounting, fee allocations, refunds and prize-winner records. No live-money collection or prize payout is enabled.

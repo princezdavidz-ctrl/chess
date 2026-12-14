@@ -79,3 +79,8 @@ The Account tab displays the signed-in player profile and supports sign-out. Aut
 ## M-Pesa sandbox
 
 An isolated Safaricom Daraja sandbox STK Push adapter is implemented for integration testing. It records sandbox payment attempts but does not credit player wallets or enable cash stakes/withdrawals. Configure sandbox credentials only through backend environment secrets and apply migration `0011_mpesa_sandbox_payment_intents.sql`. See [Daraja sandbox setup](docs/mpesa-daraja-sandbox.md).
+
+
+## Global tournaments and prize administration
+
+The Tournament CRM now supports global schedules, free/paid entry configuration, fixed prize commitments, configurable platform transaction-fee allocations and a tournament finance report. Paid entries and platform fees currently use simulated development credits only. Winner selection is recorded after tournament completion as payout pending approval; no cash prize is transferred. See [Global tournament finance and CRM](docs/tournament-crm.md). Apply database migrations through `0012_global_tournament_financials.sql`.

@@ -335,13 +335,11 @@ class MarketplaceApi {
   Future<Map<String, dynamic>> tournamentRegistration(String id) =>
       _request('GET', '/tournaments/$id/registration');
 
-  Future<void> registerForTournament(String id) async {
-    await _request('POST', '/tournaments/$id/register');
-  }
+  Future<Map<String, dynamic>> registerForTournament(String id) =>
+      _request('POST', '/tournaments/$id/register');
 
-  Future<void> withdrawFromTournament(String id) async {
-    await _request('POST', '/tournaments/$id/withdraw');
-  }
+  Future<Map<String, dynamic>> withdrawFromTournament(String id) =>
+      _request('POST', '/tournaments/$id/withdraw');
 
   Future<List<Map<String, dynamic>>> tournamentRounds(String id) async {
     final result = await _request('GET', '/tournaments/$id/rounds');

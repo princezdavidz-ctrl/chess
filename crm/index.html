@@ -38,6 +38,11 @@
       <div class="stat"><strong id="playersStat">0</strong><span>Registered players</span></div>
       <div class="stat"><strong id="liveStat">0</strong><span>In progress</span></div>
     </div>
+    <section class="panel" style="margin-bottom:18px">
+      <div class="section-head"><div><h2>Platform account allocations</h2><p class="muted">Accumulated transaction-fee allocations across all tournaments, grouped by destination code and currency.</p></div></div>
+      <div id="platformAccountList" class="list"><div class="empty">Loading platform allocations…</div></div>
+      <p class="foot">These are internal simulated-credit ledger totals. No cash has been transferred to a bank or M-Pesa account.</p>
+    </section>
     <div class="layout">
       <section class="panel">
         <div class="section-head"><h2>Tournaments</h2><div class="toolbar"><input id="searchBox" placeholder="Search tournaments…" aria-label="Search tournaments"></div></div>
@@ -52,12 +57,19 @@
             <label>Format<select name="format"><option value="swiss">Swiss</option><option value="knockout">Knockout</option></select></label>
             <label>Maximum players<input name="maxPlayers" type="number" min="2" max="512" value="64" required /></label>
             <label>Starts at<input name="startsAt" type="datetime-local" required /></label>
+            <label>Ends at<input name="endsAt" type="datetime-local" required /></label>
             <label>Registration closes<input name="registrationClosesAt" type="datetime-local" required /></label>
+            <label>Timezone (IANA)<input name="timezone" value="Africa/Nairobi" placeholder="e.g. Europe/London" required /></label>
+            <label>Visibility<select name="visibility"><option value="global" selected>Global · visible to everyone</option><option value="private">Private · invite only (not publicly listed)</option></select></label>
+            <label>Entry type<select name="entryMode" id="entryMode"><option value="free">Free entry</option><option value="paid">Paid entry · simulated credits only</option></select></label>
+            <label>Entry fee (e.g. 500 KES)<input name="entryFeeMinor" type="number" min="0.01" step="0.01" value="0" /></label>
+            <label>Guaranteed prize amount (e.g. 30000 KES)<input name="prizePoolMinor" type="number" min="0" step="0.01" value="0" /></label>
+            <label>Platform transaction fee (%)<input name="platformFeePercent" type="number" min="0" max="20" step="0.01" value="5" /></label>
+            <label>Platform destination account code<input name="platformAccountCode" value="platform-main" maxlength="64" required /></label>
             <label>Time control<select name="timeControl"><option value="60000:0">Bullet · 1+0</option><option value="180000:0">Blitz · 3+0</option><option value="300000:0" selected>Blitz · 5+0</option><option value="600000:5">Rapid · 10+5</option><option value="900000:10">Rapid · 15+10</option><option value="1800000:0">Rapid · 30+0</option><option value="5400000:30">Classical · 90+30</option></select></label>
             <label>Currency code<input name="currencyCode" value="KES" maxlength="3" pattern="[A-Za-z]{3}" required /></label>
-            
           </div>
-          <div class="notice">New tournaments are saved as drafts. Review the details, then open registration when ready.</div>
+          <div class="notice">Global tournaments appear in the app. Paid entry and platform-fee calculations currently use non-redeemable simulated credits. The destination account code is an internal ledger reference, not a connected bank or M-Pesa account. Prize amounts are commitments only; no cash is collected or paid.</div>
           <button class="primary" type="submit">＋ Create draft tournament</button>
           <div id="createMessage" class="muted" role="status"></div>
         </form>
@@ -89,7 +101,23 @@
   };
   const showApp = () => { $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden"); $("logoutBtn").classList.remove("hidden"); $("adminLabel").textContent="Organizer console"; };
   const showLogin = () => { $("appView").classList.add("hidden"); $("loginView").classList.remove("hidden"); $("logoutBtn").classList.add("hidden"); $("adminLabel").textContent=""; };
-  const date = value => value ? new Date(value).toLocaleString() : "Not set";
+  const date = (value,zone) => value ? new Intl.DateTimeFormat(undefined,zone?{timeZone:zone,dateStyle:"medium",timeStyle:"short"}:{dateStyle:"medium",timeStyle:"short"}).format(new Date(value)) : "Not set";
+  const currencyDigits = code => ["BIF","CLP","DJF","GNF","ISK","JPY","KMF","KRW","PYG","RWF","UGX","VND","VUV","XAF","XOF","XPF"].includes(String(code).toUpperCase())?0:["BHD","IQD","JOD","KWD","LYD","OMR","TND"].includes(String(code).toUpperCase())?3:2;
+  const minorFactor = code => Math.pow(10,currencyDigits(code));
+  const money = (minor,code) => (Number(minor||0)/minorFactor(code)).toFixed(currencyDigits(code))+" "+esc(code);
+  const zonedIso = (value, zone) => {
+    const match=String(value||"").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+    if(!match) throw new Error("Enter all tournament dates and times.");
+    const target=Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3]),Number(match[4]),Number(match[5]));
+    let guess=target;
+    for(let i=0;i<4;i++){
+      const parts=new Intl.DateTimeFormat("en-GB",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(guess));
+      const values=Object.fromEntries(parts.map(p=>[p.type,p.value]));
+      const represented=Date.UTC(Number(values.year),Number(values.month)-1,Number(values.day),Number(values.hour),Number(values.minute));
+      guess+=target-represented;
+    }
+    return new Date(guess).toISOString();
+  };
   const statusPill = status => '<span class="pill '+status+'">'+status.replaceAll("_"," ")+'</span>';
   const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const render = () => {
@@ -103,10 +131,18 @@
       const next=t.status==="draft"?"registration_open":t.status==="registration_open"?"registration_closed":t.status==="registration_closed"?"in_progress":t.status==="in_progress"?"completed":null;
       const action=next?'<button class="primary" data-status="'+next+'" data-id="'+t.id+'">'+({registration_open:"Open registration",registration_closed:"Close registration",in_progress:"Start tournament",completed:"Complete tournament"}[next])+'</button>':"";
       const cancel=!["completed","cancelled"].includes(t.status)?'<button class="danger" data-status="cancelled" data-id="'+t.id+'">Cancel</button>':"";
-      return '<article class="tournament"><div class="t-head"><div><h3>'+esc(t.name)+'</h3><div class="muted">'+esc(t.format.toUpperCase())+' · '+esc(t.currency_code)+'</div></div>'+statusPill(t.status)+'</div><div class="meta"><span>♟ '+Number(t.registered_players||0)+' / '+t.max_players+' players</span><span>◷ '+date(t.starts_at)+'</span><span>Registration closes '+date(t.registration_closes_at)+'</span></div><div class="meta"><span>Clock '+Math.round(Number(t.initial_time_ms)/60000)+' min + '+Math.round(Number(t.increment_ms)/1000)+' sec</span><span>Entry fees disabled</span></div><div class="actions"><button data-roster="'+t.id+'">View roster</button><button data-rounds="'+t.id+'">Rounds & standings</button>'+action+cancel+'</div></article>';
+      return '<article class="tournament"><div class="t-head"><div><h3>'+esc(t.name)+'</h3><div class="muted">'+esc(t.format.toUpperCase())+' · '+esc(t.currency_code)+'</div></div>'+statusPill(t.status)+'</div><div class="meta"><span>♟ '+Number(t.registered_players||0)+' / '+t.max_players+' players</span><span>◷ '+date(t.starts_at,t.timezone)+'</span><span>Duration '+Math.max(1,Math.ceil((new Date(t.ends_at).getTime()-new Date(t.starts_at).getTime())/86400000))+' day(s)</span><span>Registration closes '+date(t.registration_closes_at,t.timezone)+'</span></div><div class="meta"><span>Clock '+Math.round(Number(t.initial_time_ms)/60000)+' min + '+Math.round(Number(t.increment_ms)/1000)+' sec</span><span>'+(t.entry_mode==="paid"?"Entry "+money(t.entry_fee_minor,t.currency_code):"Free entry")+'</span><span>Prize '+(Number(t.prize_pool_minor||0)/100).toFixed(2)+' '+esc(t.currency_code)+'</span><span>Ends '+date(t.ends_at,t.timezone)+'</span></div><div class="actions"><button data-roster="'+t.id+'">View roster</button><button data-rounds="'+t.id+'">Rounds & standings</button><button data-finance="'+t.id+'">Financials</button>'+action+cancel+'</div></article>';
     }).join(""):'<div class="empty">No tournaments found. Create your first draft using the form.</div>';
   };
-  const load = async () => { const data=await api("/admin/tournaments"); state.tournaments=data.tournaments||[]; render(); };
+  const renderPlatformAccounts = accounts => {
+    $("platformAccountList").innerHTML=accounts.length?accounts.map(a=>'<article class="tournament"><div class="t-head"><strong>'+esc(a.platformAccountCode)+'</strong><span class="pill">Ledger only</span></div><div class="meta"><span>Allocated fees: '+(a.allocatedMinor/100).toFixed(2)+' '+esc(a.currencyCode)+'</span><span>'+a.tournaments+' tournaments</span></div></article>').join(""):'<div class="empty">No platform fees allocated yet.</div>';
+  };
+  const load = async () => {
+    const [data,accounts]=await Promise.all([api("/admin/tournaments"),api("/admin/tournament-finance/accounts")]);
+    state.tournaments=data.tournaments||[];
+    render();
+    renderPlatformAccounts(accounts.accounts||[]);
+  };
   $("loginForm").addEventListener("submit",async e=>{
     e.preventDefault(); state.base=$("apiBase").value.trim().replace(/\/$/,""); sessionStorage.setItem("cu_api_base",state.base);
     message("loginMessage","Signing in…");
@@ -120,11 +156,15 @@
   $("logoutBtn").addEventListener("click",()=>{state.token="";state.refresh="";sessionStorage.removeItem("cu_access_token");sessionStorage.removeItem("cu_refresh_token");showLogin();});
   $("refreshBtn").addEventListener("click",()=>load().catch(e=>toast(e.message)));
   $("searchBox").addEventListener("input",render);
+  $("entryMode").addEventListener("change",()=>{const paid=$("entryMode").value==="paid";document.querySelector('[name="entryFeeMinor"]').disabled=!paid;document.querySelector('[name="platformFeePercent"]').disabled=!paid;});
+  document.querySelector('[name="entryFeeMinor"]').disabled=true;
+  document.querySelector('[name="platformFeePercent"]').disabled=true;
   $("createForm").addEventListener("submit",async e=>{
     e.preventDefault(); const f=new FormData(e.currentTarget); const [initialTimeMs,incrementMs]=String(f.get("timeControl")).split(":").map(Number);
-    const payload={name:f.get("name"),description:f.get("description"),format:f.get("format"),maxPlayers:Number(f.get("maxPlayers")),startsAt:new Date(f.get("startsAt")).toISOString(),registrationClosesAt:new Date(f.get("registrationClosesAt")).toISOString(),initialTimeMs,incrementMs,currencyCode:String(f.get("currencyCode")).toUpperCase()};
+    const entryMode=String(f.get("entryMode"));
+    const payload={name:f.get("name"),description:f.get("description"),format:f.get("format"),maxPlayers:Number(f.get("maxPlayers")),startsAt:zonedIso(f.get("startsAt"),String(f.get("timezone"))),endsAt:zonedIso(f.get("endsAt"),String(f.get("timezone"))),registrationClosesAt:zonedIso(f.get("registrationClosesAt"),String(f.get("timezone"))),timezone:f.get("timezone"),visibility:f.get("visibility"),entryMode,entryFeeMinor:entryMode==="paid"?Math.round(Number(f.get("entryFeeMinor"))*minorFactor(f.get("currencyCode"))):0,prizePoolMinor:Math.round(Number(f.get("prizePoolMinor")||0)*minorFactor(f.get("currencyCode"))),platformFeeBps:Math.round(Number(f.get("platformFeePercent")||0)*100),platformAccountCode:f.get("platformAccountCode"),initialTimeMs,incrementMs,currencyCode:String(f.get("currencyCode")).toUpperCase()};
     message("createMessage","Creating tournament…");
-    try { const data=await api("/admin/tournaments",{method:"POST",body:JSON.stringify(payload)}); e.currentTarget.reset(); toast("Draft tournament created."); message("createMessage","Created: "+data.tournament.name); await load(); }
+    try { const data=await api("/admin/tournaments",{method:"POST",body:JSON.stringify(payload)}); e.currentTarget.reset(); $("entryMode").dispatchEvent(new Event("change")); toast("Draft tournament created."); message("createMessage","Created: "+data.tournament.name); await load(); }
     catch(error){message("createMessage",error.message,true);}
   });
   $("tournamentList").addEventListener("click",async e=>{
@@ -133,6 +173,13 @@
       if(btn.dataset.status){await api("/admin/tournaments/"+btn.dataset.id+"/status",{method:"PATCH",body:JSON.stringify({status:btn.dataset.status})});toast("Tournament status updated.");await load();}
       if(btn.dataset.roster){const data=await api("/admin/tournaments/"+btn.dataset.roster);const t=data.tournament; $("rosterTitle").textContent=t.name+" · roster"; $("rosterSubtitle").textContent=Number(t.registered_players||0)+" registered players"; $("rosterContent").innerHTML=data.players.length?data.players.map(p=>'<div class="roster-row"><div><strong>'+esc(p.display_name||p.username)+'</strong><div class="muted">@'+esc(p.username)+' · '+date(p.registered_at)+'</div></div><span class="pill">'+esc(p.status)+'</span></div>').join(""):'<div class="empty">No players registered yet.</div>'; $("rosterModal").classList.remove("hidden");}
       if(btn.dataset.rounds){await showRounds(btn.dataset.rounds);}
+      if(btn.dataset.finance){
+         const f=await api("/admin/tournaments/"+btn.dataset.finance+"/finance");
+         $("rosterTitle").textContent="Tournament financials";
+         $("rosterSubtitle").textContent="Simulated-credit accounting · "+esc(f.currencyCode);
+         $("rosterContent").innerHTML='<div class="stat"><span>Paid entries</span><strong>'+f.paidEntries+'</strong></div><div class="stat"><span>Gross entry amount</span><strong>'+money(f.grossEntriesMinor,f.currencyCode)+'</strong></div><div class="stat"><span>Platform fee allocated</span><strong>'+money(f.platformFeeAllocatedMinor,f.currencyCode)+'</strong></div><div class="stat"><span>Net entry proceeds</span><strong>'+money(f.netEntryProceedsMinor,f.currencyCode)+'</strong></div><div class="stat"><span>Configured prize</span><strong>'+money(f.prizePoolMinor,f.currencyCode)+'</strong></div><p class="notice">Fee rate: '+f.platformFeePercent+'% · Destination ledger: '+esc(f.platformAccountCode)+'</p><p class="notice">Prize status: '+esc(f.prizeStatus)+' · Winner: '+esc(f.winnerName||"Not selected")+'</p><p class="foot">No cash has been collected or paid. This report contains simulated credits and prize commitments only.</p>';
+         $("rosterModal").classList.remove("hidden");
+       }
     } catch(error){toast(error.message);}
   });
   const showRounds = async id => {
