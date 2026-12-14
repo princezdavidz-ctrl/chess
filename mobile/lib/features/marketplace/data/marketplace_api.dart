@@ -110,6 +110,10 @@ class MarketplaceApi {
     });
   }
 
+  Future<void> ensureWallet(String currencyCode) async {
+    await _request('POST', '/wallet/$currencyCode');
+  }
+
   Future<Map<String, dynamic>> wallet(String currencyCode) =>
       _request('GET', '/wallet/$currencyCode');
 
