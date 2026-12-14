@@ -38,7 +38,11 @@ class _TournamentScreenState extends State<TournamentScreen>{
             Row(children:[const Icon(Icons.emoji_events_outlined,color:Color(0xFFB98B45)),const SizedBox(width:10),Expanded(child:Text(t['name']?.toString()??'Tournament',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:17))),Text((t['status']?.toString()??'').replaceAll('_',' ').toUpperCase(),style:const TextStyle(color:Color(0xFFB98B45),fontSize:9,fontWeight:FontWeight.w800))]),
             if((t['description']?.toString()??'').isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(t['description'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70))),
             const SizedBox(height:12),
-            _Meta(icon:Icons.calendar_today,label:_date(t['starts_at'])),
+            _Meta(icon:Icons.calendar_today,label:'Starts '+_date(t['starts_at'])),
+            _Meta(icon:Icons.event_available,label:'Ends '+_date(t['ends_at'])),
+            _Meta(icon:Icons.public,label:t['visibility']=='global'?'Global tournament':'Private tournament'),
+            _Meta(icon:Icons.confirmation_number_outlined,label:t['entry_mode']=='paid'?'Entry '+(((t['entry_fee_minor'] as num?)?.toInt()??0)/100).toStringAsFixed(2)+' '+(t['currency_code']??''):'Free entry'),
+            _Meta(icon:Icons.emoji_events_outlined,label:'Prize '+(((t['prize_pool_minor'] as num?)?.toInt()??0)/100).toStringAsFixed(2)+' '+(t['currency_code']??'')),
             _Meta(icon:Icons.account_tree,label:t['format']=='swiss'?'Swiss':'Knockout'),
             _Meta(icon:Icons.people_outline,label:(t['registered_players']??0).toString()+' / '+(t['max_players']??0).toString()+' players'),
             _Meta(icon:Icons.timer_outlined,label:(((t['initial_time_ms'] as num?)?.toInt()??0)~/60000).toString()+' min + '+(((t['increment_ms'] as num?)?.toInt()??0)~/1000).toString()+'s'),
@@ -77,7 +81,12 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>{
   Future<void> _registrationAction()async{
     setState(()=>_busy=true);
     try{
-      if(_registration['registered']==true&&_registration['status']=='registered'){await _api.withdrawFromTournament(widget.tournamentId);}else{await _api.registerForTournament(widget.tournamentId);}
+      if(_registration['registered']==true&&_registration['status']=='registered'){
+        await _api.withdrawFromTournament(widget.tournamentId);
+      }else{
+        final result=await _api.registerForTournament(widget.tournamentId);
+        if(mounted){final fee=((result['entryFeeMinor'] as num?)?.toInt()??0)/100;final platformFee=((result['platformFeeMinor'] as num?)?.toInt()??0)/100;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(result['entryMode']=='paid'?'Entry recorded: '+fee.toStringAsFixed(2)+' '+(result['currencyCode']??'')+' · platform fee '+platformFee.toStringAsFixed(2)+' (simulated credits only)':'You are registered for free.')));}
+      }
       await _load();
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
     finally{if(mounted)setState(()=>_busy=false);}
@@ -104,8 +113,12 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>{
             const SizedBox(height:8),Text(t['name']?.toString()??'Tournament',style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w800)),
             if((t['description']?.toString()??'').isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(t['description'].toString(),style:const TextStyle(color:Colors.white70))),
             const SizedBox(height:16),
-            _Meta(icon:Icons.calendar_today,label:_date(t['starts_at'])),
+            _Meta(icon:Icons.public,label:t['visibility']=='global'?'Global tournament':'Private tournament'),
+            _Meta(icon:Icons.calendar_today,label:'Starts '+_date(t['starts_at'])),
+            _Meta(icon:Icons.event_available,label:'Ends '+_date(t['ends_at'])),
             _Meta(icon:Icons.event_busy,label:'Registration closes '+_date(t['registration_closes_at'])),
+            _Meta(icon:Icons.confirmation_number_outlined,label:t['entry_mode']=='paid'?'Entry '+(((t['entry_fee_minor'] as num?)?.toInt()??0)/100).toStringAsFixed(2)+' '+(t['currency_code']??'')+' · simulated credits only':'Free entry'),
+            _Meta(icon:Icons.emoji_events_outlined,label:'Prize '+(((t['prize_pool_minor'] as num?)?.toInt()??0)/100).toStringAsFixed(2)+' '+(t['currency_code']??'')),
             _Meta(icon:Icons.people_outline,label:(t['registered_players']??0).toString()+' / '+(t['max_players']??0).toString()+' players'),
             _Meta(icon:Icons.timer_outlined,label:(((t['initial_time_ms'] as num?)?.toInt()??0)~/60000).toString()+' min + '+(((t['increment_ms'] as num?)?.toInt()??0)~/1000).toString()+'s'),
             if(canRegister||canWithdraw)Padding(padding:const EdgeInsets.only(top:14),child:SizedBox(width:double.infinity,child:FilledButton(onPressed:_busy?null:_registrationAction,child:_busy?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):Text(canWithdraw?'Withdraw registration':'Register for tournament')))),
