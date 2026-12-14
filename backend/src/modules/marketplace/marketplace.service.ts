@@ -271,7 +271,14 @@ export class MarketplaceService {
 
   async settleGameIfChallenge(gameId: string, commissionBps = 0): Promise<void> {
     const found = await this.pool.query<{ id:string }>(
-      "SELECT id FROM chess_challenges WHERE accepted_game_id=$1 AND status='matched' LIMIT 1", [gameId]);
+      `SELECT c.id FROM chess_challenges c
+       WHERE c.accepted_game_id=$1 AND c.status='matched'
+         AND EXISTS (
+           SELECT 1 FROM challenge_stake_reservations r
+           WHERE r.challenge_id=c.id AND r.status='reserved'
+         )
+       LIMIT 1`, [gameId]);
+    // A completed settlement has no reserved rows left; repeated game reads are safe.
     if (found.rows[0]) await this.settleCompletedChallenge(found.rows[0].id, commissionBps);
   }
 }
