@@ -31,7 +31,7 @@ const server = createServer(async (request, response) => {
         name: "Chess Underground API",
         status: "game-session-preview",
         realMoneyEnabled: false,
-        persistence: "in-memory",
+        persistence: process.env.DATABASE_URL ? "postgresql" : "in-memory",
       });
     }
 
