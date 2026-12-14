@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:chess_interface/arbiter/flutter_arbiter.dart';
 import 'package:chess_interface/chess_board_widget.dart';
 import 'package:chess_interface/chess_interface_dart.dart';
 import 'package:chess_interface/env.dart';
-import 'package:chess_interface/extensions/piece_color.dart';
 import 'package:chess_interface/models/board_theme_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -60,18 +60,22 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   Future<void> _connect() async {
     try {
       final token = await _storage.read(key: 'access_token');
-      if (token == null || token.isEmpty) throw Exception('Sign in again to join this match.');
+      if (token == null || token.isEmpty)
+        throw Exception('Sign in again to join this match.');
       final profileResponse = await _client.get(
         Uri.parse('$_baseUrl/auth/me'),
         headers: {'Authorization': 'Bearer $token'},
       );
-      if (profileResponse.statusCode < 200 || profileResponse.statusCode >= 300) {
+      if (profileResponse.statusCode < 200 ||
+          profileResponse.statusCode >= 300) {
         throw Exception('Your session has expired. Sign in again.');
       }
       final profile = jsonDecode(profileResponse.body) as Map<String, dynamic>;
       _userId = profile['id']?.toString();
       final snapshot = await _getGame(token);
-      if (!(snapshot['players'] as List<dynamic>).any((p) => p is Map && p['userId'] == _userId)) {
+      if (!(snapshot['players'] as List<dynamic>).any(
+        (p) => p is Map && p['userId'] == _userId,
+      )) {
         throw Exception('This account is not a player in this match.');
       }
       if (!mounted) return;
@@ -87,26 +91,41 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
       _socket = socket;
       socket.onConnect((_) {
         if (!mounted) return;
-        setState(() { _connected = true; _error = null; });
-        socket.emitWithAck('game:join', {'gameId': widget.gameId}, ack: (data) {
-          if (data is Map && data['ok'] == true && data['game'] is Map) {
-            _applySnapshot(Map<String, dynamic>.from(data['game'] as Map));
-          } else if (data is Map && data['error'] is Map) {
-            _showError((data['error'] as Map)['message']?.toString() ?? 'Could not join match.');
-          }
+        setState(() {
+          _connected = true;
+          _error = null;
         });
+        socket.emitWithAck(
+          'game:join',
+          {'gameId': widget.gameId},
+          ack: (data) {
+            if (data is Map && data['ok'] == true && data['game'] is Map) {
+              _applySnapshot(Map<String, dynamic>.from(data['game'] as Map));
+            } else if (data is Map && data['error'] is Map) {
+              _showError(
+                (data['error'] as Map)['message']?.toString() ??
+                    'Could not join match.',
+              );
+            }
+          },
+        );
       });
       socket.onDisconnect((_) {
         if (mounted) setState(() => _connected = false);
       });
       socket.onConnectError((error) {
-        if (mounted) setState(() { _connected = false; _error = 'Live connection interrupted. Reconnecting…'; });
+        if (mounted)
+          setState(() {
+            _connected = false;
+            _error = 'Live connection interrupted. Reconnecting…';
+          });
       });
       socket.on('game:state', (data) {
         if (data is Map) _applySnapshot(Map<String, dynamic>.from(data));
       });
       socket.on('game:error', (data) {
-        if (data is Map) _showError(data['message']?.toString() ?? 'Game action failed.');
+        if (data is Map)
+          _showError(data['message']?.toString() ?? 'Game action failed.');
       });
       socket.connect();
     } catch (error) {
@@ -124,24 +143,35 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   Future<void> _sendAction(String event, [Map<String, dynamic>? extra]) async {
     final game = _game;
     final socket = _socket;
-    if (game == null || socket == null || !_connected || _busy || game['phase'] != 'active') return;
+    if (game == null ||
+        socket == null ||
+        !_connected ||
+        _busy ||
+        game['phase'] != 'active')
+      return;
     setState(() => _busy = true);
     final payload = <String, dynamic>{
       'gameId': widget.gameId,
       'expectedVersion': game['version'],
       ...?extra,
     };
-    socket.emitWithAck(event, payload, ack: (data) async {
-      if (!mounted) return;
-      if (data is Map && data['ok'] == true && data['game'] is Map) {
-        _applySnapshot(Map<String, dynamic>.from(data['game'] as Map));
-      } else if (data is Map && data['error'] is Map) {
-        final message = (data['error'] as Map)['message']?.toString() ?? 'Action rejected.';
-        _showError(message);
-        await _reload();
-      }
-      if (mounted) setState(() => _busy = false);
-    });
+    socket.emitWithAck(
+      event,
+      payload,
+      ack: (data) async {
+        if (!mounted) return;
+        if (data is Map && data['ok'] == true && data['game'] is Map) {
+          _applySnapshot(Map<String, dynamic>.from(data['game'] as Map));
+        } else if (data is Map && data['error'] is Map) {
+          final message =
+              (data['error'] as Map)['message']?.toString() ??
+              'Action rejected.';
+          _showError(message);
+          await _reload();
+        }
+        if (mounted) setState(() => _busy = false);
+      },
+    );
   }
 
   Future<void> _reload() async {
@@ -149,24 +179,38 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
     if (token == null) return;
     try {
       final snapshot = await _getGame(token);
-      if (mounted) setState(() { _game = snapshot; _boardRevision++; });
+      if (mounted)
+        setState(() {
+          _game = snapshot;
+          _boardRevision++;
+        });
     } catch (_) {}
   }
 
-  void _onMove(String from, String to) {
-    _sendAction('game:move', {'move': {'from': from, 'to': to}});
+  void _onMove(Position from, Position to) {
+    String square(Position position) =>
+        '${String.fromCharCode(97 + position.col)}${8 - position.row}';
+    _sendAction('game:move', {
+      'move': {'from': square(from), 'to': square(to)},
+    });
   }
 
   void _showError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   int _remaining(String color) {
     final clock = _game?['clock'] as Map<String, dynamic>?;
     if (clock == null) return 0;
-    final base = (color == 'w' ? clock['whiteRemainingMs'] : clock['blackRemainingMs']) as num? ?? 0;
-    if (clock['activeColor'] != color || clock['lastStartedAt'] == null) return base.toInt();
+    final base =
+        (color == 'w' ? clock['whiteRemainingMs'] : clock['blackRemainingMs'])
+            as num? ??
+        0;
+    if (clock['activeColor'] != color || clock['lastStartedAt'] == null)
+      return base.toInt();
     final started = (clock['lastStartedAt'] as num).toInt();
     return (base.toInt() - (_now - started)).clamp(0, 1 << 31);
   }
@@ -189,15 +233,33 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
   Widget build(BuildContext context) {
     final game = _game;
     final players = game?['players'] as List<dynamic>? ?? const [];
-    final mySeat = players.whereType<Map>().cast<Map>().where((p) => p['userId'] == _userId).toList();
-    final myColor = mySeat.isEmpty ? 'w' : mySeat.first['color']?.toString() ?? 'w';
-    final opponent = players.whereType<Map>().cast<Map>().where((p) => p['userId'] != _userId).toList();
-    final opponentId = opponent.isEmpty ? 'Opponent' : opponent.first['userId'].toString();
+    final mySeat =
+        players
+            .whereType<Map>()
+            .cast<Map>()
+            .where((p) => p['userId'] == _userId)
+            .toList();
+    final myColor =
+        mySeat.isEmpty ? 'w' : mySeat.first['color']?.toString() ?? 'w';
+    final opponent =
+        players
+            .whereType<Map>()
+            .cast<Map>()
+            .where((p) => p['userId'] != _userId)
+            .toList();
+    final opponentId =
+        opponent.isEmpty ? 'Opponent' : opponent.first['userId'].toString();
     final opponentColor = myColor == 'w' ? 'b' : 'w';
-    final fen = game?['fen']?.toString() ?? 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    final fen =
+        game?['fen']?.toString() ??
+        'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
     final completed = game?['phase'] == 'completed';
-    final activeColor = (game?['clock'] as Map<String, dynamic>?)?['activeColor'];
-    final boardSize = (MediaQuery.sizeOf(context).width - 32).clamp(260.0, 560.0);
+    final activeColor =
+        (game?['clock'] as Map<String, dynamic>?)?['activeColor'];
+    final boardSize = (MediaQuery.sizeOf(context).width - 32).clamp(
+      260.0,
+      560.0,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -205,90 +267,143 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
         actions: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(children: [
-              Icon(Icons.circle, size: 9, color: _connected ? Colors.green : Colors.orange),
-              const SizedBox(width: 6),
-              Text(_connected ? 'LIVE' : 'RECONNECTING', style: const TextStyle(fontSize: 11)),
-            ]),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.circle,
+                  size: 9,
+                  color: _connected ? Colors.green : Colors.orange,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  _connected ? 'LIVE' : 'RECONNECTING',
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ],
+            ),
           ),
         ],
       ),
-      body: game == null
-          ? Center(child: _error == null
-              ? const CircularProgressIndicator()
-              : Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)))
-          : SafeArea(
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  _playerBar(opponentColor == 'w' ? 'WHITE' : 'BLACK', opponentId, _clockLabel(_remaining(opponentColor)), activeColor == opponentColor),
-                  const SizedBox(height: 12),
-                  Center(
-                    child: ChessBoardWidget(
-                      key: ValueKey('${game['version']}:$fen:$_boardRevision'),
-                      game: ChessBoardInterface(fen: fen),
-                      playAs: myColor == 'w' ? PieceColor.white : PieceColor.black,
-                      rotateBoard: myColor == 'b',
-                      boardSize: boardSize,
-                      onMove: _onMove,
-                      config: BoardThemeConfig(
-                        boardColor: const Color(0xFFB98B45),
-                        materialVariety: materialsResources.keys.first,
-                      ),
+      body:
+          game == null
+              ? Center(
+                child:
+                    _error == null
+                        ? const CircularProgressIndicator()
+                        : Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(_error!, textAlign: TextAlign.center),
+                        ),
+              )
+              : SafeArea(
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    _playerBar(
+                      opponentColor == 'w' ? 'WHITE' : 'BLACK',
+                      opponentId,
+                      _clockLabel(_remaining(opponentColor)),
+                      activeColor == opponentColor,
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  _playerBar(myColor == 'w' ? 'WHITE' : 'BLACK', _userId ?? 'You', _clockLabel(_remaining(myColor)), activeColor == myColor),
-                  const SizedBox(height: 16),
-                  if (completed)
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text(
-                          'Match completed · ${(game['result'] as Map?)?['outcome'] ?? 'Result recorded'}',
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.titleMedium,
+                    const SizedBox(height: 12),
+                    Center(
+                      child: ChessBoardWidget(
+                        key: ValueKey(
+                          '${game['version']}:$fen:$_boardRevision',
+                        ),
+                        game: ChessBoardInterface(fen: fen),
+                        arbiter: FlutterArbiter(context: context),
+                        playAs:
+                            myColor == 'w'
+                                ? PieceColor.white
+                                : PieceColor.black,
+                        rotateBoard: myColor == 'b',
+                        boardSize: boardSize,
+                        onMove: _onMove,
+                        config: BoardThemeConfig(
+                          boardColor: const Color(0xFFB98B45),
+                          materialVariety: materialsResources.keys.first,
                         ),
                       ),
-                    )
-                  else ...[
-                    if (game['drawOfferBy'] != null && game['drawOfferBy'] != _userId)
-                      FilledButton.tonal(
-                        onPressed: _busy ? null : () => _sendAction('game:draw:accept'),
-                        child: const Text('Accept draw offer'),
-                      ),
-                    OutlinedButton.icon(
-                      onPressed: _busy || !_connected ? null : () => _sendAction('game:draw:claim'),
-                      icon: const Icon(Icons.handshake_outlined),
-                      label: const Text('Claim draw · threefold / 50-move'),
                     ),
-                    Row(
-                      children: [
-                        Expanded(child: OutlinedButton(
-                          onPressed: _busy || !_connected ? null : () => _sendAction('game:draw:offer'),
-                          child: const Text('Offer draw'),
-                        )),
-                        const SizedBox(width: 10),
-                        Expanded(child: OutlinedButton(
-                          onPressed: _busy || !_connected ? null : () => _confirmResign(),
-                          child: const Text('Resign'),
-                        )),
-                      ],
+                    const SizedBox(height: 12),
+                    _playerBar(
+                      myColor == 'w' ? 'WHITE' : 'BLACK',
+                      _userId ?? 'You',
+                      _clockLabel(_remaining(myColor)),
+                      activeColor == myColor,
+                    ),
+                    const SizedBox(height: 16),
+                    if (completed)
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(
+                            'Match completed · ${(game['result'] as Map?)?['outcome'] ?? 'Result recorded'}',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                      )
+                    else ...[
+                      if (game['drawOfferBy'] != null &&
+                          game['drawOfferBy'] != _userId)
+                        FilledButton.tonal(
+                          onPressed:
+                              _busy
+                                  ? null
+                                  : () => _sendAction('game:draw:accept'),
+                          child: const Text('Accept draw offer'),
+                        ),
+                      OutlinedButton.icon(
+                        onPressed:
+                            _busy || !_connected
+                                ? null
+                                : () => _sendAction('game:draw:claim'),
+                        icon: const Icon(Icons.handshake_outlined),
+                        label: const Text('Claim draw · threefold / 50-move'),
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed:
+                                  _busy || !_connected
+                                      ? null
+                                      : () => _sendAction('game:draw:offer'),
+                              child: const Text('Offer draw'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed:
+                                  _busy || !_connected
+                                      ? null
+                                      : () => _confirmResign(),
+                              child: const Text('Resign'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(
+                          _error!,
+                          style: const TextStyle(color: Colors.orangeAccent),
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Moves, clocks and match results are validated by the Chess Underground server.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white54, fontSize: 12),
                     ),
                   ],
-                  if (_error != null) Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(_error!, style: const TextStyle(color: Colors.orangeAccent)),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Moves, clocks and match results are validated by the Chess Underground server.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white54, fontSize: 12),
-                  ),
-                ],
+                ),
               ),
-            ),
     );
   }
 
@@ -298,27 +413,47 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
       decoration: BoxDecoration(
         color: active ? const Color(0xFF34302A) : const Color(0xFF1A1E24),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: active ? const Color(0xFFB98B45) : Colors.white12),
+        border: Border.all(
+          color: active ? const Color(0xFFB98B45) : Colors.white12,
+        ),
       ),
-      child: Row(children: [
-        Expanded(child: Text('$color · ${id.length > 12 ? id.substring(0, 8) : id}',
-            style: const TextStyle(fontWeight: FontWeight.w600))),
-        Text(clock, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-      ]),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '$color · ${id.length > 12 ? id.substring(0, 8) : id}',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+          Text(
+            clock,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
     );
   }
 
   Future<void> _confirmResign() async {
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Resign this match?'),
-        content: const Text('The server will record the result and settle the simulated stakes.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep playing')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Resign')),
-        ],
-      ),
+      builder:
+          (context) => AlertDialog(
+            title: const Text('Resign this match?'),
+            content: const Text(
+              'The server will record the result and settle the simulated stakes.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Keep playing'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Resign'),
+              ),
+            ],
+          ),
     );
     if (confirm == true) _sendAction('game:resign');
   }

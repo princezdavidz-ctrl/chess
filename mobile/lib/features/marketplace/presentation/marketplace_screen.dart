@@ -145,7 +145,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                       ),
                       const SizedBox(height: 16),
                       DropdownButtonFormField<int>(
-                        value: initialTimeMs,
+                        initialValue: initialTimeMs,
                         decoration: const InputDecoration(
                           labelText: 'Initial time',
                         ),
@@ -182,7 +182,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                       ),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<int>(
-                        value: incrementMs,
+                        initialValue: incrementMs,
                         decoration: const InputDecoration(
                           labelText: 'Move increment',
                         ),
@@ -338,8 +338,9 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
               ),
             );
           }
-          if (!snapshot.hasData)
+          if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
+          }
           final data = snapshot.data!;
           final available =
               (data.wallet['availableMinor'] as num).toDouble() / 100;
@@ -424,14 +425,6 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                     ),
                   ),
                 ...data.activeGames.map((game) {
-                  final players = game['players'] as List<dynamic>? ?? const [];
-                  final mySeat = players
-                      .whereType<Map>()
-                      .cast<Map>()
-                      .firstWhere(
-                        (player) => player['userId'] != null,
-                        orElse: () => <String, dynamic>{},
-                      );
                   final fen = game['fen']?.toString() ?? '';
                   final turn =
                       fen.contains(' b ') ? 'Black to move' : 'White to move';

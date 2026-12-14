@@ -163,10 +163,12 @@ class MarketplaceApi {
     }
     final accessToken = decoded['accessToken'];
     final refreshToken = decoded['refreshToken'];
-    if (accessToken is String)
+    if (accessToken is String) {
       await _storage.write(key: 'access_token', value: accessToken);
-    if (refreshToken is String)
+    }
+    if (refreshToken is String) {
       await _storage.write(key: 'refresh_token', value: refreshToken);
+    }
     return decoded;
   }
 
