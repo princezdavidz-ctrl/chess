@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../marketplace/data/marketplace_api.dart';
-import '../chess_game/presentation/online_match_screen.dart';
+import '../../chess_game/presentation/online_match_screen.dart';
 
 class QuickPlayScreen extends StatefulWidget {
   const QuickPlayScreen({super.key});
