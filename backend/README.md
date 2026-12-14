@@ -94,3 +94,29 @@ Passwords are bcrypt-hashed. Access tokens are short-lived HS256 JWTs; refresh t
 Authentication requires PostgreSQL. Apply migrations 0001 and 0002 before starting the API. Without a database, auth routes return 503 and the in-memory game mode remains a local development preview.
 
 **Before public launch:** add email/OTP verification and recovery, rate limiting and login throttling, device/session management, account deletion and privacy workflows, security headers, and production secret management. Store refresh tokens securely on the client. Do not enable real-money play based on this prototype.
+
+
+## Authenticated real-time multiplayer
+
+The HTTP server also exposes Socket.IO for live matches. The server remains authoritative: clients send move intent and the last observed version; accepted snapshots are broadcast to the authenticated game's room.
+
+Connect with the Socket.IO client using the short-lived access token:
+
+```ts
+const socket = io(API_URL, { auth: { accessToken } });
+socket.emit("game:join", { gameId }, (reply) => { /* { ok, game } or { ok, error } */ });
+socket.on("game:state", (snapshot) => { /* render authoritative board and clocks */ });
+socket.on("game:error", (error) => { /* show a recoverable action error */ });
+```
+
+Supported client events:
+- `game:join` — authorize the user as a player and join the private game room; the current snapshot is returned.
+- `game:move` — `{ gameId, expectedVersion, move: { from, to, promotion? } }`.
+- `game:draw:offer`, `game:draw:accept`, `game:resign` — each requires `{ gameId, expectedVersion }`.
+- `game:leave` — leave a room locally.
+
+The server broadcasts `game:state` to both players after each accepted mutation. A reconnecting client must authenticate again, emit `game:join`, and replace its local state with the returned snapshot; it must not replay unacknowledged moves blindly. Acting identity always comes from the verified socket token, never from event payloads. Rooms are private to the two assigned players.
+
+Install dependencies with `npm install`. Socket.IO shares the existing HTTP listener and uses same-origin defaults; configure an explicit origin allowlist at deployment if the API is hosted separately from the app. Clock values in snapshots are authoritative at their `lastStartedAt` timestamp; clients may animate a local display but must never decide flag fall or match result.
+
+This is an initial real-time transport layer, not a production launch sign-off. Load tests, reconnect integration tests, token-expiry handling, per-user action throttles, and deployment origin policy still need verification. Real-money play remains disabled.
