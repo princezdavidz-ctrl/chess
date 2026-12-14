@@ -1,15 +1,17 @@
 name: chess_underground
 description: Online chess competition and practice app.
 publish_to: "none"
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
-  sdk: ">=3.4.0 <4.0.0"
+  sdk: ">=3.7.0 <4.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
+  chess_interface: ^1.2.1
+  provider: ^6.1.2
 
 dev_dependencies:
   flutter_test:
