@@ -190,7 +190,6 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
     final opponent = players.whereType<Map>().cast<Map>().where((p) => p['userId'] != _userId).toList();
     final opponentId = opponent.isEmpty ? 'Opponent' : opponent.first['userId'].toString();
     final opponentColor = myColor == 'w' ? 'b' : 'w';
-    final opponentColor = myColor == 'w' ? 'b' : 'w';
     final fen = game?['fen']?.toString() ?? 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
     final completed = game?['phase'] == 'completed';
     final activeColor = (game?['clock'] as Map<String, dynamic>?)?['activeColor'];
