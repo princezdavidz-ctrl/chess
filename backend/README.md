@@ -72,3 +72,25 @@ Required setup:
 The PostgreSQL repository writes game state, newly accepted moves, final result and audit event within one transaction. It locks the game row and verifies the expected version before updating. The persistent service rebuilds the chess engine by replaying the stored move history and checks that the replayed FEN matches the saved position.
 
 **Still not production-ready:** identity is not authenticated; the database migration has not been applied to a live instance; no integration test has run; and the timeout material rule still needs full FIDE adjudication. The HTTP service's PostgreSQL mode expects UUID user IDs that already exist in `app_users`.
+
+
+## Player authentication
+
+Migration: `database/migrations/0002_authentication.sql`
+
+Set these backend environment variables:
+- `DATABASE_URL` — PostgreSQL connection string.
+- `AUTH_ACCESS_SECRET` — cryptographically random secret of at least 32 characters. Keep it private and do not commit it.
+
+Authentication endpoints:
+- `POST /auth/register` — `{ "email": "...", "username": "...", "password": "...", "displayName": "..." }`
+- `POST /auth/login` — `{ "identifier": "email-or-username", "password": "..." }`
+- `POST /auth/refresh` — `{ "refreshToken": "..." }` (rotates and revokes the old refresh token)
+- `POST /auth/logout` — `{ "refreshToken": "..." }`
+- `GET /auth/me` — requires `Authorization: Bearer <accessToken>`
+
+Passwords are bcrypt-hashed. Access tokens are short-lived HS256 JWTs; refresh tokens are random opaque values stored only as SHA-256 hashes and rotated on use. Game endpoints now derive the acting player from the verified access token. Clients cannot select another user ID in move, resign or draw requests.
+
+Authentication requires PostgreSQL. Apply migrations 0001 and 0002 before starting the API. Without a database, auth routes return 503 and the in-memory game mode remains a local development preview.
+
+**Before public launch:** add email/OTP verification and recovery, rate limiting and login throttling, device/session management, account deletion and privacy workflows, security headers, and production secret management. Store refresh tokens securely on the client. Do not enable real-money play based on this prototype.
