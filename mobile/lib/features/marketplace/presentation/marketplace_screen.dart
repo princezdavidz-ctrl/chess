@@ -37,8 +37,9 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   Future<void> _addTestCredits() async {
     try {
       await _api.addDevelopmentCredits('KES', 100000);
+      if (!mounted) return;
       _refresh();
-      if (mounted) _message('Added 1,000.00 simulated KES credits.');
+      _message('Added 1,000.00 simulated KES credits.');
     } catch (error) {
       if (mounted) _message(error.toString());
     }
@@ -122,8 +123,9 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         initialTimeMs: initialTimeMs,
         incrementMs: incrementMs,
       );
+      if (!mounted) return;
       _refresh();
-      if (mounted) _message('Challenge published.');
+      _message('Challenge published.');
     } catch (error) {
       if (mounted) _message(error.toString());
     }
@@ -132,8 +134,9 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   Future<void> _accept(String id) async {
     try {
       final result = await _api.acceptChallenge(id);
+      if (!mounted) return;
       _refresh();
-      if (mounted) _message('Match created. Game ID: ${result['gameId']}');
+      _message('Match created. Game ID: ${result['gameId']}');
     } catch (error) {
       if (mounted) _message(error.toString());
     }
