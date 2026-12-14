@@ -38,6 +38,11 @@
       <div class="stat"><strong id="playersStat">0</strong><span>Registered players</span></div>
       <div class="stat"><strong id="liveStat">0</strong><span>In progress</span></div>
     </div>
+    <section class="panel" style="margin-bottom:18px">
+      <div class="section-head"><div><h2>Platform account allocations</h2><p class="muted">Accumulated transaction-fee allocations across all tournaments, grouped by destination code and currency.</p></div></div>
+      <div id="platformAccountList" class="list"><div class="empty">Loading platform allocations…</div></div>
+      <p class="foot">These are internal simulated-credit ledger totals. No cash has been transferred to a bank or M-Pesa account.</p>
+    </section>
     <div class="layout">
       <section class="panel">
         <div class="section-head"><h2>Tournaments</h2><div class="toolbar"><input id="searchBox" placeholder="Search tournaments…" aria-label="Search tournaments"></div></div>
@@ -126,7 +131,15 @@
       return '<article class="tournament"><div class="t-head"><div><h3>'+esc(t.name)+'</h3><div class="muted">'+esc(t.format.toUpperCase())+' · '+esc(t.currency_code)+'</div></div>'+statusPill(t.status)+'</div><div class="meta"><span>♟ '+Number(t.registered_players||0)+' / '+t.max_players+' players</span><span>◷ '+date(t.starts_at)+'</span><span>Duration '+Math.max(1,Math.ceil((new Date(t.ends_at).getTime()-new Date(t.starts_at).getTime())/86400000))+' day(s)</span><span>Registration closes '+date(t.registration_closes_at)+'</span></div><div class="meta"><span>Clock '+Math.round(Number(t.initial_time_ms)/60000)+' min + '+Math.round(Number(t.increment_ms)/1000)+' sec</span><span>'+(t.entry_mode==="paid"?"Entry "+(Number(t.entry_fee_minor)/100).toFixed(2)+" "+esc(t.currency_code):"Free entry")+'</span><span>Prize '+(Number(t.prize_pool_minor||0)/100).toFixed(2)+' '+esc(t.currency_code)+'</span><span>Ends '+date(t.ends_at)+'</span></div><div class="actions"><button data-roster="'+t.id+'">View roster</button><button data-rounds="'+t.id+'">Rounds & standings</button><button data-finance="'+t.id+'">Financials</button>'+action+cancel+'</div></article>';
     }).join(""):'<div class="empty">No tournaments found. Create your first draft using the form.</div>';
   };
-  const load = async () => { const data=await api("/admin/tournaments"); state.tournaments=data.tournaments||[]; render(); };
+  const renderPlatformAccounts = accounts => {
+    $("platformAccountList").innerHTML=accounts.length?accounts.map(a=>'<article class="tournament"><div class="t-head"><strong>'+esc(a.platformAccountCode)+'</strong><span class="pill">Ledger only</span></div><div class="meta"><span>Allocated fees: '+(a.allocatedMinor/100).toFixed(2)+' '+esc(a.currencyCode)+'</span><span>'+a.tournaments+' tournaments</span></div></article>').join(""):'<div class="empty">No platform fees allocated yet.</div>';
+  };
+  const load = async () => {
+    const [data,accounts]=await Promise.all([api("/admin/tournaments"),api("/admin/tournament-finance/accounts")]);
+    state.tournaments=data.tournaments||[];
+    render();
+    renderPlatformAccounts(accounts.accounts||[]);
+  };
   $("loginForm").addEventListener("submit",async e=>{
     e.preventDefault(); state.base=$("apiBase").value.trim().replace(/\/$/,""); sessionStorage.setItem("cu_api_base",state.base);
     message("loginMessage","Signing in…");
