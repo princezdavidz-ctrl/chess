@@ -135,3 +135,29 @@ The migration adds:
 This is a schema foundation only. It does not issue credits or yet expose challenge/wallet endpoints. Challenge acceptance must reserve both players' simulated stakes and create the game in one PostgreSQL transaction. See [Challenge marketplace rules](../docs/challenge-marketplace.md) for the required transaction and settlement behavior.
 
 **Real-money deposits, withdrawals and cash-out are not implemented and must remain disabled.** The wallet schema enforces `wallet_mode = 'simulated'`.
+
+
+## Challenge and simulated wallet API
+
+Apply migrations 0001–0004 in order. Migration 0003 adds simulated wallets, immutable ledger entries, challenges and stake reservations. Migration 0004 adds the immutable simulated platform-fee ledger.
+
+Authenticated routes:
+- `GET /wallet/:currencyCode` — read the signed-in player's wallet for a three-letter currency code.
+- `POST /wallet/development-credits` — development-only credit issuance. Body: `{ "currencyCode": "KES", "amountMinor": 100000 }`. This is disabled unless `NODE_ENV` is not `production` and `ALLOW_DEVELOPMENT_CREDITS=true`.
+- `GET /challenges` — list open challenges from other players.
+- `POST /challenges` — create a challenge. Body: `{ "stakeMinor": 1000, "currencyCode": "KES", "initialTimeMs": 300000, "incrementMs": 0, "expiresInMinutes": 60 }`.
+- `POST /challenges/:id/accept` — atomically reserve both simulated stakes and create the game.
+- `POST /challenges/:id/cancel` — cancel the creator's open challenge.
+
+On authoritative match completion, the API settles associated challenge reservations. Draws refund each original stake in full and charge no commission. Wins credit the winner with the pot less `PLATFORM_COMMISSION_BPS` (basis points, default 0; maximum 2000). The fee is recorded in the immutable simulated platform-fee ledger. Set a disclosed commission only after the product's fee policy is finalized.
+
+Example development environment:
+```env
+DATABASE_URL=postgresql://...
+AUTH_ACCESS_SECRET=<random-secret-at-least-32-characters>
+PGSSL=true
+ALLOW_DEVELOPMENT_CREDITS=true
+PLATFORM_COMMISSION_BPS=0
+```
+
+**Important:** development credits have no cash value and cannot be deposited, withdrawn, transferred out or redeemed. Do not enable development-credit issuance in production. This implementation is not a legal or licensing approval for real-money contests.
