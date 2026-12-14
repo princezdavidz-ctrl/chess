@@ -97,6 +97,19 @@
   const showApp = () => { $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden"); $("logoutBtn").classList.remove("hidden"); $("adminLabel").textContent="Organizer console"; };
   const showLogin = () => { $("appView").classList.add("hidden"); $("loginView").classList.remove("hidden"); $("logoutBtn").classList.add("hidden"); $("adminLabel").textContent=""; };
   const date = value => value ? new Date(value).toLocaleString() : "Not set";
+  const zonedIso = (value, zone) => {
+    const match=String(value||"").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+    if(!match) throw new Error("Enter all tournament dates and times.");
+    const target=Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3]),Number(match[4]),Number(match[5]));
+    let guess=target;
+    for(let i=0;i<4;i++){
+      const parts=new Intl.DateTimeFormat("en-GB",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(guess));
+      const values=Object.fromEntries(parts.map(p=>[p.type,p.value]));
+      const represented=Date.UTC(Number(values.year),Number(values.month)-1,Number(values.day),Number(values.hour),Number(values.minute));
+      guess+=target-represented;
+    }
+    return new Date(guess).toISOString();
+  };
   const statusPill = status => '<span class="pill '+status+'">'+status.replaceAll("_"," ")+'</span>';
   const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const render = () => {
@@ -133,7 +146,7 @@
   $("createForm").addEventListener("submit",async e=>{
     e.preventDefault(); const f=new FormData(e.currentTarget); const [initialTimeMs,incrementMs]=String(f.get("timeControl")).split(":").map(Number);
     const entryMode=String(f.get("entryMode"));
-    const payload={name:f.get("name"),description:f.get("description"),format:f.get("format"),maxPlayers:Number(f.get("maxPlayers")),startsAt:new Date(f.get("startsAt")).toISOString(),endsAt:new Date(f.get("endsAt")).toISOString(),registrationClosesAt:new Date(f.get("registrationClosesAt")).toISOString(),timezone:f.get("timezone"),visibility:f.get("visibility"),entryMode,entryFeeMinor:entryMode==="paid"?Number(f.get("entryFeeMinor")):0,prizePoolMinor:Number(f.get("prizePoolMinor")||0),platformFeeBps:Math.round(Number(f.get("platformFeePercent")||0)*100),platformAccountCode:f.get("platformAccountCode"),initialTimeMs,incrementMs,currencyCode:String(f.get("currencyCode")).toUpperCase()};
+    const payload={name:f.get("name"),description:f.get("description"),format:f.get("format"),maxPlayers:Number(f.get("maxPlayers")),startsAt:zonedIso(f.get("startsAt"),String(f.get("timezone"))),endsAt:zonedIso(f.get("endsAt"),String(f.get("timezone"))),registrationClosesAt:zonedIso(f.get("registrationClosesAt"),String(f.get("timezone"))),timezone:f.get("timezone"),visibility:f.get("visibility"),entryMode,entryFeeMinor:entryMode==="paid"?Number(f.get("entryFeeMinor")):0,prizePoolMinor:Number(f.get("prizePoolMinor")||0),platformFeeBps:Math.round(Number(f.get("platformFeePercent")||0)*100),platformAccountCode:f.get("platformAccountCode"),initialTimeMs,incrementMs,currencyCode:String(f.get("currencyCode")).toUpperCase()};
     message("createMessage","Creating tournament…");
     try { const data=await api("/admin/tournaments",{method:"POST",body:JSON.stringify(payload)}); e.currentTarget.reset(); $("entryMode").dispatchEvent(new Event("change")); toast("Draft tournament created."); message("createMessage","Created: "+data.tournament.name); await load(); }
     catch(error){message("createMessage",error.message,true);}
