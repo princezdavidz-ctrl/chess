@@ -62,8 +62,8 @@
             <label>Timezone (IANA)<input name="timezone" value="Africa/Nairobi" placeholder="e.g. Europe/London" required /></label>
             <label>Visibility<select name="visibility"><option value="global" selected>Global · visible to everyone</option><option value="private">Private · invite only (not publicly listed)</option></select></label>
             <label>Entry type<select name="entryMode" id="entryMode"><option value="free">Free entry</option><option value="paid">Paid entry · simulated credits only</option></select></label>
-            <label>Entry fee (minor units)<input name="entryFeeMinor" type="number" min="1" step="1" value="0" /></label>
-            <label>Guaranteed prize amount (minor units)<input name="prizePoolMinor" type="number" min="0" step="1" value="0" /></label>
+            <label>Entry fee (e.g. 500 KES)<input name="entryFeeMinor" type="number" min="0.01" step="0.01" value="0" /></label>
+            <label>Guaranteed prize amount (e.g. 30000 KES)<input name="prizePoolMinor" type="number" min="0" step="0.01" value="0" /></label>
             <label>Platform transaction fee (%)<input name="platformFeePercent" type="number" min="0" max="20" step="0.01" value="5" /></label>
             <label>Platform destination account code<input name="platformAccountCode" value="platform-main" maxlength="64" required /></label>
             <label>Time control<select name="timeControl"><option value="60000:0">Bullet · 1+0</option><option value="180000:0">Blitz · 3+0</option><option value="300000:0" selected>Blitz · 5+0</option><option value="600000:5">Rapid · 10+5</option><option value="900000:10">Rapid · 15+10</option><option value="1800000:0">Rapid · 30+0</option><option value="5400000:30">Classical · 90+30</option></select></label>
@@ -159,7 +159,7 @@
   $("createForm").addEventListener("submit",async e=>{
     e.preventDefault(); const f=new FormData(e.currentTarget); const [initialTimeMs,incrementMs]=String(f.get("timeControl")).split(":").map(Number);
     const entryMode=String(f.get("entryMode"));
-    const payload={name:f.get("name"),description:f.get("description"),format:f.get("format"),maxPlayers:Number(f.get("maxPlayers")),startsAt:zonedIso(f.get("startsAt"),String(f.get("timezone"))),endsAt:zonedIso(f.get("endsAt"),String(f.get("timezone"))),registrationClosesAt:zonedIso(f.get("registrationClosesAt"),String(f.get("timezone"))),timezone:f.get("timezone"),visibility:f.get("visibility"),entryMode,entryFeeMinor:entryMode==="paid"?Number(f.get("entryFeeMinor")):0,prizePoolMinor:Number(f.get("prizePoolMinor")||0),platformFeeBps:Math.round(Number(f.get("platformFeePercent")||0)*100),platformAccountCode:f.get("platformAccountCode"),initialTimeMs,incrementMs,currencyCode:String(f.get("currencyCode")).toUpperCase()};
+    const payload={name:f.get("name"),description:f.get("description"),format:f.get("format"),maxPlayers:Number(f.get("maxPlayers")),startsAt:zonedIso(f.get("startsAt"),String(f.get("timezone"))),endsAt:zonedIso(f.get("endsAt"),String(f.get("timezone"))),registrationClosesAt:zonedIso(f.get("registrationClosesAt"),String(f.get("timezone"))),timezone:f.get("timezone"),visibility:f.get("visibility"),entryMode,entryFeeMinor:entryMode==="paid"?Math.round(Number(f.get("entryFeeMinor"))*100):0,prizePoolMinor:Math.round(Number(f.get("prizePoolMinor")||0)*100),platformFeeBps:Math.round(Number(f.get("platformFeePercent")||0)*100),platformAccountCode:f.get("platformAccountCode"),initialTimeMs,incrementMs,currencyCode:String(f.get("currencyCode")).toUpperCase()};
     message("createMessage","Creating tournament…");
     try { const data=await api("/admin/tournaments",{method:"POST",body:JSON.stringify(payload)}); e.currentTarget.reset(); $("entryMode").dispatchEvent(new Event("change")); toast("Draft tournament created."); message("createMessage","Created: "+data.tournament.name); await load(); }
     catch(error){message("createMessage",error.message,true);}
