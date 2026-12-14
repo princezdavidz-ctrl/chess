@@ -200,6 +200,13 @@ const server = createServer(async (request, response) => {
       return send(response,200,{standings:await tournamentEngine.standings(publicTournamentDataMatch[1])});
     }
 
+    const tournamentRegistrationMatch = url.pathname.match(/^\/tournaments\/([a-f0-9-]+)\/registration$/i);
+    if (tournamentRegistrationMatch && request.method === "GET") {
+      if (!tournaments) return send(response,503,{error:"TOURNAMENTS_UNAVAILABLE",message:"Configure PostgreSQL first."});
+      const user=requireAuth(request);
+      return send(response,200,await tournaments.getPlayerRegistration(user.id,tournamentRegistrationMatch[1]));
+    }
+
     const tournamentMatch = url.pathname.match(/^\/tournaments\/([a-f0-9-]+)(?:\/(register|withdraw))?$/i);
     if (tournamentMatch) {
       if (!tournaments) return send(response,503,{error:"TOURNAMENTS_UNAVAILABLE",message:"Configure PostgreSQL first."});
