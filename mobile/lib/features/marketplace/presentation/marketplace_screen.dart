@@ -138,8 +138,14 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     try {
       final result = await _api.acceptChallenge(id);
       if (!mounted) return;
-      _refresh();
-      _message('Match created. Game ID: ${result['gameId']}');
+      final gameId = result['gameId']?.toString();
+      if (gameId == null || gameId.isEmpty) {
+        throw Exception('The server did not return a game ID.');
+      }
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => OnlineMatchScreen(gameId: gameId),
+      ));
+      if (mounted) _refresh();
     } catch (error) {
       if (mounted) _message(error.toString());
     }
