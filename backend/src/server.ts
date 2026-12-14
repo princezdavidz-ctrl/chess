@@ -40,7 +40,7 @@ function send(response: import("node:http").ServerResponse, status: number, payl
 function requireAuth(request: import("node:http").IncomingMessage) {
   if (!auth) throw new AuthError("AUTH_UNAVAILABLE", "Authentication requires configured PostgreSQL storage.");
   const header = request.headers.authorization ?? "";
-  const match = header.match(/^Bearer\\s+(.+)$/i);
+  const match = header.match(/^Bearer\s+(.+)$/i);
   if (!match) throw new AuthError("UNAUTHORIZED", "A Bearer access token is required.");
   return auth.authenticate(match[1]);
 }
@@ -96,7 +96,7 @@ const server = createServer(async (request, response) => {
       return send(response, 201, game);
     }
 
-    const match = url.pathname.match(/^\\/games\\/([a-f0-9-]+)(?:\\/(moves|resign|draw-offers|draw-acceptance))?$/i);
+    const match = url.pathname.match(/^\/games\/([a-f0-9-]+)(?:\/(moves|resign|draw-offers|draw-acceptance))?$/i);
     if (!match) return send(response, 404, { error: "NOT_FOUND", message: "Route not found." });
     const user = requireAuth(request);
     const gameId = match[1];
@@ -144,4 +144,4 @@ const server = createServer(async (request, response) => {
   }
 });
 
-server.listen(port, () => process.stdout.write(`Chess Underground API listening on ${port}\\n`));
+server.listen(port, () => process.stdout.write(`Chess Underground API listening on ${port}\n`));
