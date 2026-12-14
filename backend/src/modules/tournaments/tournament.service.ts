@@ -133,13 +133,87 @@ export class TournamentService {
         const count = await client.query("SELECT count(*)::int AS total FROM chess_tournament_players WHERE tournament_id=$1 AND status IN ('registered','checked_in')",[tournamentId]);
         if (Number(count.rows[0].total) < 2) throw new TournamentError("NOT_ENOUGH_PLAYERS","At least two registered players are required.");
       }
-      const updated = await client.query("UPDATE chess_tournaments SET status=$2,updated_at=now() WHERE id=$1 RETURNING *",[tournamentId,status]);
+      let winnerUserId: string | null = null;
+      let prizeStatus = "not_configured";
+      if (status === "completed") {
+        const unfinished = await client.query(
+          `SELECT count(*)::int AS total FROM chess_tournament_pairings p
+           JOIN chess_tournament_rounds r ON r.id=p.round_id
+           WHERE r.tournament_id=$1 AND p.status<>'completed'`,[tournamentId]);
+        if (Number(unfinished.rows[0].total)>0) throw new TournamentError("TOURNAMENT_MATCHES_PENDING","Complete all tournament matches before declaring the winner.");
+        const standings = await client.query(
+          `SELECT tp.user_id,tp.seed,tp.registered_at,
+             COALESCE(SUM(CASE
+               WHEN p.bye_user_id=tp.user_id THEN 1
+               WHEN gr.outcome='draw' AND (p.white_user_id=tp.user_id OR p.black_user_id=tp.user_id) THEN 0.5
+               WHEN gr.winner_user_id=tp.user_id THEN 1 ELSE 0 END),0)::numeric AS points,
+             COALESCE(SUM(CASE WHEN gr.winner_user_id=tp.user_id THEN 1 ELSE 0 END),0)::int AS wins,
+             COALESCE(SUM(CASE WHEN gr.outcome IS NOT NULL AND gr.winner_user_id IS NOT NULL AND
+               (p.white_user_id=tp.user_id OR p.black_user_id=tp.user_id) AND gr.winner_user_id<>tp.user_id THEN 1 ELSE 0 END),0)::int AS losses
+           FROM chess_tournament_players tp
+           LEFT JOIN chess_tournament_rounds r ON r.tournament_id=tp.tournament_id
+           LEFT JOIN chess_tournament_pairings p ON p.round_id=r.id AND
+             (p.white_user_id=tp.user_id OR p.black_user_id=tp.user_id OR p.bye_user_id=tp.user_id)
+           LEFT JOIN chess_game_results gr ON gr.game_id=p.game_id
+           WHERE tp.tournament_id=$1 AND tp.status<>'withdrawn'
+           GROUP BY tp.user_id,tp.seed,tp.registered_at
+           ORDER BY
+             CASE WHEN $2='swiss' THEN COALESCE(SUM(CASE
+               WHEN p.bye_user_id=tp.user_id THEN 1
+               WHEN gr.outcome='draw' AND (p.white_user_id=tp.user_id OR p.black_user_id=tp.user_id) THEN 0.5
+               WHEN gr.winner_user_id=tp.user_id THEN 1 ELSE 0 END),0) END DESC,
+             wins DESC, losses ASC, tp.seed ASC NULLS LAST,tp.registered_at ASC LIMIT 1`,
+          [tournamentId,current.rows[0].format]);
+        winnerUserId=standings.rows[0]?.user_id ?? null;
+        if (Number(current.rows[0].prize_pool_minor ?? 0)>0) {
+          if (!winnerUserId) throw new TournamentError("WINNER_NOT_DETERMINED","A tournament winner must be determined before the prize can be allocated.");
+          prizeStatus="payout_pending_approval";
+          await client.query(
+            `INSERT INTO tournament_financial_ledger(tournament_id,user_id,event_type,currency_code,gross_amount_minor,
+              net_amount_minor,platform_account_code,idempotency_key,metadata)
+             SELECT id,$2,'prize_winner_selected',currency_code,prize_pool_minor,prize_pool_minor,
+               platform_account_code,'prize-winner:'||id::text,
+               '{"mode":"simulated_only","cash_payout_enabled":false,"requires_approved_funding_and_payout"}'::jsonb
+             FROM chess_tournaments WHERE id=$1 ON CONFLICT(idempotency_key) DO NOTHING`,
+            [tournamentId,winnerUserId]);
+        }
+      }
+      const updated = await client.query(
+        "UPDATE chess_tournaments SET status=$2,winner_user_id=COALESCE($3,winner_user_id),prize_status=$4,updated_at=now() WHERE id=$1 RETURNING *",
+        [tournamentId,status,winnerUserId,prizeStatus]);
       await client.query("INSERT INTO tournament_admin_audit(tournament_id,admin_user_id,action,details) VALUES($1,$2,'status_changed',$3::jsonb)",
         [tournamentId,adminId,JSON.stringify({from:prior,to:status})]);
       await client.query("COMMIT");
       return updated.rows[0];
     } catch(error) { await client.query("ROLLBACK"); throw error; }
     finally { client.release(); }
+  }
+
+  async financialSummary(tournamentId: string) {
+    const tournament = await this.pool.query(
+      `SELECT id,currency_code,entry_mode,entry_fee_minor,prize_pool_minor,platform_fee_bps,
+        platform_account_code,prize_status,winner_user_id
+       FROM chess_tournaments WHERE id=$1`,[tournamentId]);
+    if (!tournament.rows[0]) throw new TournamentError("TOURNAMENT_NOT_FOUND","Tournament was not found.");
+    const totals = await this.pool.query(
+      `SELECT
+        COALESCE(SUM(gross_amount_minor) FILTER (WHERE event_type='entry_payment'),0)::bigint AS gross_entries,
+        COALESCE(SUM(platform_fee_minor) FILTER (WHERE event_type='entry_payment'),0)::bigint AS entry_fee_total,
+        COALESCE(SUM(net_amount_minor) FILTER (WHERE event_type='entry_payment'),0)::bigint AS net_entry_proceeds,
+        COALESCE(SUM(platform_fee_minor) FILTER (WHERE event_type='platform_fee_allocation'),0)::bigint AS platform_fee_allocated,
+        COUNT(*) FILTER (WHERE event_type='entry_payment')::int AS paid_entries,
+        COUNT(*) FILTER (WHERE event_type='free_registration')::int AS free_entries
+       FROM tournament_financial_ledger WHERE tournament_id=$1`,[tournamentId]);
+    const t=tournament.rows[0],s=totals.rows[0];
+    return {
+      tournamentId, currencyCode:String(t.currency_code).trim(), entryMode:t.entry_mode,
+      entryFeeMinor:Number(t.entry_fee_minor), paidEntries:Number(s.paid_entries), freeEntries:Number(s.free_entries),
+      grossEntriesMinor:Number(s.gross_entries), platformFeeBps:Number(t.platform_fee_bps),
+      platformFeePercent:Number(t.platform_fee_bps)/100, platformFeeAllocatedMinor:Number(s.platform_fee_allocated),
+      netEntryProceedsMinor:Number(s.net_entry_proceeds), platformAccountCode:t.platform_account_code,
+      prizePoolMinor:Number(t.prize_pool_minor), prizeStatus:t.prize_status, winnerUserId:t.winner_user_id,
+      cashCollectionEnabled:false, cashPayoutEnabled:false,
+    };
   }
 
   async setPlayerStatus(adminId: string, tournamentId: string, playerId: string, statusInput: unknown) {
