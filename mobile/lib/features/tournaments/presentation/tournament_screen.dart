@@ -94,6 +94,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>{
         final result=await _api.withdrawFromTournament(widget.tournamentId);
         if(mounted){final refund=((result['refundedMinor'] as num?)?.toInt()??0)/100;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(refund>0?'Registration cancelled. '+refund.toStringAsFixed(2)+' '+(result['currencyCode']??'')+' simulated credits refunded.':'Registration cancelled.')));}
       }else{
+        if(_tournament?['entry_mode']=='paid'){await _api.ensureWallet((_tournament?['currency_code']??'KES').toString());}
         final result=await _api.registerForTournament(widget.tournamentId);
         if(mounted){final fee=((result['entryFeeMinor'] as num?)?.toInt()??0)/100;final platformFee=((result['platformFeeMinor'] as num?)?.toInt()??0)/100;ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(result['entryMode']=='paid'?'Entry recorded: '+fee.toStringAsFixed(2)+' '+(result['currencyCode']??'')+' · platform fee '+platformFee.toStringAsFixed(2)+' (simulated credits only)':'You are registered for free.')));}
       }
