@@ -145,4 +145,84 @@ const server = createServer(async (request, response) => {
   }
 });
 
+
+const io = new SocketIOServer(server, {
+  serveClient: false, maxHttpBufferSize: 16_384, pingInterval: 25_000, pingTimeout: 20_000,
+});
+type RealtimeUser = NonNullable<typeof auth> extends AuthService ? ReturnType<AuthService["authenticate"]> : never;
+type Ack = (result: { ok: boolean; game?: unknown; error?: { code: string; message: string } }) => void;
+
+io.use((socket, next) => {
+  if (!auth) return next(new Error("AUTH_UNAVAILABLE"));
+  const authToken = socket.handshake.auth?.accessToken;
+  const bearer = socket.handshake.headers.authorization ?? "";
+  const headerToken = bearer.match(/^Bearer\s+(.+)$/i)?.[1];
+  const token = typeof authToken === "string" ? authToken : headerToken;
+  if (!token) return next(new Error("UNAUTHORIZED"));
+  try { socket.data.user = auth.authenticate(token); next(); }
+  catch { next(new Error("UNAUTHORIZED")); }
+});
+
+const roomFor = (id: string) => `game:${id}`;
+const liveUser = (socket: Socket) => socket.data.user as RealtimeUser;
+const asObject = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+const readVersion = (value: unknown) => {
+  const version = Number(value);
+  if (!Number.isSafeInteger(version) || version < 1) throw new GameServiceError("INVALID_VERSION", "expectedVersion must be a positive integer.");
+  return version;
+};
+const liveError = (error: unknown) => error instanceof AuthError || error instanceof GameServiceError
+  ? { code: error.code, message: error.message }
+  : { code: "INTERNAL_ERROR", message: "The game action could not be completed." };
+
+io.on("connection", (socket) => {
+  const user = liveUser(socket);
+  socket.on("game:join", async (raw: unknown, ack?: Ack) => {
+    try {
+      const gameId = String(asObject(raw).gameId ?? "");
+      if (!/^[a-f0-9-]{36}$/i.test(gameId)) throw new GameServiceError("INVALID_GAME_ID", "A valid gameId is required.");
+      const snapshot = await games.getGame(gameId);
+      if (!snapshot.players.some((player) => player.userId === user.id)) throw new GameServiceError("NOT_A_PLAYER", "Only players in this game may join its live room.");
+      await socket.join(roomFor(gameId));
+      socket.emit("game:state", snapshot);
+      ack?.({ ok: true, game: snapshot });
+    } catch (error) {
+      const failure = liveError(error); socket.emit("game:error", failure); ack?.({ ok: false, error: failure });
+    }
+  });
+
+  const mutate = async (raw: unknown, ack: Ack | undefined,
+    operation: (gameId: string, version: number, body: Record<string, unknown>) => ReturnType<typeof games.getGame>) => {
+    try {
+      const body = asObject(raw);
+      const gameId = String(body.gameId ?? "");
+      if (!/^[a-f0-9-]{36}$/i.test(gameId)) throw new GameServiceError("INVALID_GAME_ID", "A valid gameId is required.");
+      if (!socket.rooms.has(roomFor(gameId))) throw new GameServiceError("GAME_ROOM_REQUIRED", "Join this game before sending live actions.");
+      const snapshot = await operation(gameId, readVersion(body.expectedVersion), body);
+      io.to(roomFor(gameId)).emit("game:state", snapshot);
+      ack?.({ ok: true, game: snapshot });
+    } catch (error) {
+      const failure = liveError(error); socket.emit("game:error", failure); ack?.({ ok: false, error: failure });
+    }
+  };
+
+  socket.on("game:move", (raw: unknown, ack?: Ack) => mutate(raw, ack, (gameId, version, body) => {
+    const move = asObject(body.move);
+    return games.submitMove({ gameId, userId: user.id, expectedVersion: version,
+      move: { from: String(move.from ?? ""), to: String(move.to ?? ""),
+        ...(typeof move.promotion === "string" ? { promotion: move.promotion as "q" | "r" | "b" | "n" } : {}) } });
+  }));
+  socket.on("game:draw:offer", (raw: unknown, ack?: Ack) => mutate(raw, ack,
+    (gameId, version) => games.offerDraw(gameId, user.id, version)));
+  socket.on("game:draw:accept", (raw: unknown, ack?: Ack) => mutate(raw, ack,
+    (gameId, version) => games.acceptDraw(gameId, user.id, version)));
+  socket.on("game:resign", (raw: unknown, ack?: Ack) => mutate(raw, ack,
+    (gameId, version) => games.resign(gameId, user.id, version)));
+  socket.on("game:leave", (raw: unknown) => {
+    const gameId = asObject(raw).gameId;
+    if (typeof gameId === "string") void socket.leave(roomFor(gameId));
+  });
+});
+
 server.listen(port, () => process.stdout.write(`Chess Underground API listening on ${port}\n`));
