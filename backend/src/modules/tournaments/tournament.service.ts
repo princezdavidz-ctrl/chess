@@ -114,7 +114,7 @@ export class TournamentService {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
-      const current = await client.query("SELECT status,starts_at,registration_closes_at,max_players,format,prize_pool_minor FROM chess_tournaments WHERE id=$1 FOR UPDATE",[tournamentId]);
+      const current = await client.query("SELECT status,starts_at,registration_closes_at,max_players,format,prize_pool_minor,entry_mode,entry_fee_minor,currency_code,platform_fee_bps,platform_account_code FROM chess_tournaments WHERE id=$1 FOR UPDATE",[tournamentId]);
       if (!current.rows[0]) throw new TournamentError("TOURNAMENT_NOT_FOUND","Tournament was not found.");
       const prior = current.rows[0].status as string;
       const allowed: Record<string,string[]> = {
@@ -135,6 +135,38 @@ export class TournamentService {
       }
       let winnerUserId: string | null = null;
       let prizeStatus: string | null = null;
+      if(status==="cancelled"){
+        const entrants=await client.query(
+          "SELECT user_id FROM chess_tournament_players WHERE tournament_id=$1 AND status IN ('registered','checked_in') FOR UPDATE",
+          [tournamentId]);
+        if(current.rows[0].entry_mode==="paid"){
+          const refund=Number(current.rows[0].entry_fee_minor);
+          const fee=Math.floor(refund*Number(current.rows[0].platform_fee_bps)/10000);
+          for(const entrant of entrants.rows){
+            const wallet=await client.query(
+              "SELECT id FROM player_wallets WHERE user_id=$1 AND currency_code=$2 FOR UPDATE",
+              [entrant.user_id,current.rows[0].currency_code]);
+            if(!wallet.rows[0]) throw new TournamentError("REFUND_WALLET_MISSING","A participant's simulated entry wallet could not be found.");
+            await client.query("UPDATE player_wallets SET available_minor=available_minor+$2,updated_at=now() WHERE id=$1",[wallet.rows[0].id,refund]);
+            await client.query(
+              `INSERT INTO wallet_ledger_entries(wallet_id,entry_type,amount_minor,available_delta_minor,reserved_delta_minor,reference_type,reference_id,idempotency_key,metadata)
+               VALUES($1,'tournament_refund',$2,$2,0,'tournament',$3,$4,'{"simulated":true,"reason":"tournament_cancelled"}'::jsonb)`,
+              [wallet.rows[0].id,refund,tournamentId,"tournament-cancel-refund:"+tournamentId+":"+entrant.user_id]);
+            await client.query(
+              `INSERT INTO tournament_financial_ledger(tournament_id,user_id,event_type,currency_code,gross_amount_minor,platform_fee_minor,net_amount_minor,fee_bps,platform_account_code,idempotency_key,metadata)
+               VALUES($1,$2,'entry_refund',$3,$4,$5,$4,$6,$7,$8,'{"simulated":true,"reason":"tournament_cancelled"}'::jsonb)`,
+              [tournamentId,entrant.user_id,current.rows[0].currency_code,refund,fee,Number(current.rows[0].platform_fee_bps),current.rows[0].platform_account_code,
+                "tournament-cancel-refund:"+tournamentId+":"+entrant.user_id]);
+            if(fee>0) await client.query(
+              `INSERT INTO tournament_financial_ledger(tournament_id,user_id,event_type,currency_code,gross_amount_minor,platform_fee_minor,net_amount_minor,fee_bps,platform_account_code,idempotency_key,metadata)
+               VALUES($1,$2,'platform_fee_reversal',$3,$4,$4,0,$5,$6,$7,'{"simulated":true,"reason":"tournament_cancelled"}'::jsonb)`,
+              [tournamentId,entrant.user_id,current.rows[0].currency_code,fee,Number(current.rows[0].platform_fee_bps),current.rows[0].platform_account_code,
+                "tournament-cancel-fee-reversal:"+tournamentId+":"+entrant.user_id]);
+          }
+        }
+        await client.query("UPDATE chess_tournament_players SET status='withdrawn' WHERE tournament_id=$1 AND status IN ('registered','checked_in')",[tournamentId]);
+        prizeStatus="cancelled";
+      }
       if (status === "completed") {
         const unfinished = await client.query(
           `SELECT count(*)::int AS total FROM chess_tournament_pairings p
@@ -221,6 +253,11 @@ export class TournamentService {
 
   async setPlayerStatus(adminId: string, tournamentId: string, playerId: string, statusInput: unknown) {
     const status = String(statusInput ?? "");
+    if(status==="withdrawn"){
+      await this.withdraw(playerId,tournamentId);
+      await this.audit(tournamentId,adminId,"participant_status_changed",{playerId,status});
+      return {user_id:playerId,status};
+    }
     if (!["registered","checked_in","withdrawn","eliminated"].includes(status)) throw new TournamentError("INVALID_PLAYER_STATUS","Choose a valid participant status.");
     const result = await this.pool.query(
       `UPDATE chess_tournament_players SET status=$3
