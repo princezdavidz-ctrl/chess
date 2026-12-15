@@ -215,10 +215,19 @@ class _QuickPlayScreenState extends State<QuickPlayScreen> {
                     Text('$_timeLabel · +${_incrementMs ~/ 1000}s', style: const TextStyle(color: UndergroundColors.muted)),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
-                      onPressed: _busy ? null : _cancel,
+                      onPressed: _busy || _status == 'matching' ? null : _cancel,
                       icon: const Icon(Icons.close),
-                      label: const Text('Cancel search'),
+                      label: Text(_status == 'matching' ? 'Match is being prepared' : 'Cancel search'),
                     ),
+                    if (_status == 'matching')
+                      const Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: Text(
+                          'Your opponent has been found. The server is preparing the game.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: UndergroundColors.muted, fontSize: 11),
+                        ),
+                      ),
                   ],
                 ),
               ),
