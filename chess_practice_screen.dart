@@ -86,9 +86,18 @@ class _ChessPracticeScreenState extends State<ChessPracticeScreen> {
             ? const Center(child: CircularProgressIndicator())
             : LayoutBuilder(
                 builder: (context, constraints) {
+                  const horizontalPadding = 32.0;
+                  final availableWidth = math.max(
+                    0.0,
+                    constraints.maxWidth - horizontalPadding,
+                  );
+                  final preferredSize = math.max(
+                    240.0,
+                    constraints.maxHeight - 150,
+                  );
                   final boardSize = math
-                      .min(constraints.maxWidth, constraints.maxHeight - 150)
-                      .clamp(240.0, 640.0)
+                      .min(availableWidth, preferredSize)
+                      .clamp(0.0, 640.0)
                       .toDouble();
 
                   return SingleChildScrollView(
