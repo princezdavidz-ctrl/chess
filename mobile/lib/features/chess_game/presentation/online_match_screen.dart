@@ -158,10 +158,14 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
       'expectedVersion': game['version'],
       ...?extra,
     };
+    var acknowledged = false;
+    Timer? acknowledgementTimer;
     socket.emitWithAck(
       event,
       payload,
       ack: (data) async {
+        acknowledged = true;
+        acknowledgementTimer?.cancel();
         if (!mounted) return;
         if (data is Map && data['ok'] == true && data['game'] is Map) {
           _applySnapshot(Map<String, dynamic>.from(data['game'] as Map));
@@ -171,10 +175,19 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
               'Action rejected.';
           _showError(message);
           await _reload();
+        } else {
+          _showError('The server returned an invalid response.');
+          await _reload();
         }
         if (mounted) setState(() => _busy = false);
       },
     );
+    acknowledgementTimer = Timer(const Duration(seconds: 12), () {
+      if (acknowledged || !mounted) return;
+      setState(() => _busy = false);
+      _showError('The server did not acknowledge the action. Match state is being refreshed.');
+      _reload();
+    });
   }
 
   Future<void> _reload() async {
