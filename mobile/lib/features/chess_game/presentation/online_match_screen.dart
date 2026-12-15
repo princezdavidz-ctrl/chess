@@ -12,6 +12,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:socket_io_client/socket_io_client.dart' as io;
 
+import 'match_result_screen.dart';
+
 class OnlineMatchScreen extends StatefulWidget {
   const OnlineMatchScreen({super.key, required this.gameId});
   final String gameId;
@@ -255,6 +257,13 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
         game?['fen']?.toString() ??
         'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
     final completed = game?['phase'] == 'completed';
+    if (completed && game != null) {
+      return MatchResultScreen(
+        gameId: widget.gameId,
+        game: game,
+        currentUserId: _userId,
+      );
+    }
     final activeColor =
         (game?['clock'] as Map<String, dynamic>?)?['activeColor'];
     final boardSize = (MediaQuery.sizeOf(context).width - 32).clamp(
