@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/underground_theme.dart';
+
 import '../../marketplace/data/marketplace_api.dart';
 import '../../chess_game/presentation/online_match_screen.dart';
 
@@ -146,14 +148,14 @@ class _QuickPlayScreenState extends State<QuickPlayScreen> {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: const Color(0xFF20242B),
+              color: UndergroundColors.surfaceRaised,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFB98B45).withValues(alpha: 0.45)),
+              border: Border.all(color: UndergroundColors.gold.withValues(alpha: 0.45)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.bolt, size: 34, color: Color(0xFFB98B45)),
+                const Icon(Icons.bolt, size: 34, color: UndergroundColors.gold),
                 const SizedBox(height: 12),
                 Text('Find a human opponent', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 6),
@@ -203,14 +205,14 @@ class _QuickPlayScreenState extends State<QuickPlayScreen> {
                 padding: const EdgeInsets.all(18),
                 child: Column(
                   children: [
-                    const CircularProgressIndicator(),
+                    const CircularProgressIndicator(color: UndergroundColors.gold),
                     const SizedBox(height: 14),
                     Text(
                       _status == 'matching' ? 'Preparing your match…' : 'Searching for an opponent…',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 6),
-                    Text('$_timeLabel · +${_incrementMs ~/ 1000}s', style: const TextStyle(color: Colors.white60)),
+                    Text('$_timeLabel · +${_incrementMs ~/ 1000}s', style: const TextStyle(color: UndergroundColors.muted)),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: _busy ? null : _cancel,
@@ -229,7 +231,7 @@ class _QuickPlayScreenState extends State<QuickPlayScreen> {
             ),
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: Colors.orangeAccent)),
+            Text(_error!, style: const TextStyle(color: UndergroundColors.danger)),
             TextButton(onPressed: _refreshStatus, child: const Text('Retry status')),
           ],
           const SizedBox(height: 18),
