@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/theme/underground_theme.dart';
 
@@ -79,6 +80,36 @@ class _PlayerSettingsScreenState extends State<PlayerSettingsScreen> {
   bool _coordinates = true;
   bool _confirmResign = true;
   String _boardStyle = 'Classic gold';
+  bool _preferencesLoaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPreferences();
+  }
+
+  Future<void> _loadPreferences() async {
+    final preferences = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _sound = preferences.getBool('player_sound') ?? true;
+      _vibration = preferences.getBool('player_vibration') ?? true;
+      _coordinates = preferences.getBool('player_coordinates') ?? true;
+      _confirmResign = preferences.getBool('player_confirm_resign') ?? true;
+      _boardStyle = preferences.getString('player_board_style') ?? 'Classic gold';
+      _preferencesLoaded = true;
+    });
+  }
+
+  Future<void> _saveBool(String key, bool value) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool(key, value);
+  }
+
+  Future<void> _saveBoardStyle(String value) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('player_board_style', value);
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -97,28 +128,28 @@ class _PlayerSettingsScreenState extends State<PlayerSettingsScreen> {
             title: 'Game sounds',
             subtitle: 'Move, capture and match sounds.',
             value: _sound,
-            onChanged: (value) => setState(() => _sound = value),
+            onChanged: (value) { setState(() => _sound = value); _saveBool('player_sound', value); },
           ),
           _PreferenceSwitch(
             icon: Icons.vibration_rounded,
             title: 'Vibration',
             subtitle: 'Haptic feedback during play.',
             value: _vibration,
-            onChanged: (value) => setState(() => _vibration = value),
+            onChanged: (value) { setState(() => _vibration = value); _saveBool('player_vibration', value); },
           ),
           _PreferenceSwitch(
             icon: Icons.grid_4x4_rounded,
             title: 'Board coordinates',
             subtitle: 'Show file and rank labels on the board.',
             value: _coordinates,
-            onChanged: (value) => setState(() => _coordinates = value),
+            onChanged: (value) { setState(() => _coordinates = value); _saveBool('player_coordinates', value); },
           ),
           _PreferenceSwitch(
             icon: Icons.warning_amber_rounded,
             title: 'Confirm before resigning',
             subtitle: 'Ask before ending an active match.',
             value: _confirmResign,
-            onChanged: (value) => setState(() => _confirmResign = value),
+            onChanged: (value) { setState(() => _confirmResign = value); _saveBool('player_confirm_resign', value); },
           ),
           const SizedBox(height: 18),
           const _SectionLabel('BOARD APPEARANCE'),
@@ -145,7 +176,7 @@ class _PlayerSettingsScreenState extends State<PlayerSettingsScreen> {
                       DropdownMenuItem(value: 'Midnight', child: Text('Midnight')),
                     ],
                     onChanged: (value) {
-                      if (value != null) setState(() => _boardStyle = value);
+                      if (value != null) { setState(() => _boardStyle = value); _saveBoardStyle(value); }
                     },
                   ),
                   const SizedBox(height: 8),
@@ -176,7 +207,7 @@ class _PlayerSettingsScreenState extends State<PlayerSettingsScreen> {
           ),
           const SizedBox(height: 14),
           const Text(
-            'Some preferences are currently session-only. Persistent settings and push notifications require their supporting services.',
+            'Your gameplay and board preferences are saved on this device. Push notifications will appear here when the notification service is connected.',
             textAlign: TextAlign.center,
             style: TextStyle(color: UndergroundColors.muted, fontSize: 11, height: 1.45),
           ),
