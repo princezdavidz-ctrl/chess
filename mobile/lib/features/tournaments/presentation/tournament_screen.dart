@@ -36,7 +36,7 @@ class _TournamentScreenState extends State<TournamentScreen>{
   Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:const Text('Tournaments'),actions:[IconButton(onPressed:_refresh,icon:const Icon(Icons.refresh))]),
     body:FutureBuilder<List<Map<String,dynamic>>>(future:_future,builder:(context,snapshot){
-      if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+      if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator(color:UndergroundColors.gold));
       if(snapshot.hasError)return _StateMessage(message:snapshot.error.toString(),retry:_refresh);
       final items=snapshot.data??[];
       if(items.isEmpty)return const _StateMessage(message:'Published tournaments will appear here.');
@@ -48,7 +48,7 @@ class _TournamentScreenState extends State<TournamentScreen>{
           onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>TournamentDetailScreen(tournamentId:t['id'].toString()))),
           child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Row(children:[const Icon(Icons.emoji_events_outlined,color:UndergroundColors.gold),const SizedBox(width:10),Expanded(child:Text(t['name']?.toString()??'Tournament',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:17))),Text((t['status']?.toString()??'').replaceAll('_',' ').toUpperCase(),style:const TextStyle(color:UndergroundColors.gold,fontSize:9,fontWeight:FontWeight.w800))]),
-            if((t['description']?.toString()??'').isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(t['description'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70))),
+            if((t['description']?.toString()??'').isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(t['description'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:UndergroundColors.muted))),
             const SizedBox(height:12),
             _Meta(icon:Icons.calendar_today,label:'Starts '+_date(t['starts_at'])),
             _Meta(icon:Icons.event_available,label:'Ends '+_date(t['ends_at'])+' · '+_duration(t['starts_at'],t['ends_at'])),
