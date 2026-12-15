@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/theme/underground_theme.dart';
 import 'dart:convert';
 
 import 'package:chess_interface/arbiter/flutter_arbiter.dart';
@@ -321,7 +322,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
                         boardSize: boardSize,
                         onMove: _onMove,
                         config: BoardThemeConfig(
-                          boardColor: const Color(0xFFB98B45),
+                          boardColor: const UndergroundColors.gold,
                           materialVariety: materialsResources.keys.first,
                         ),
                       ),
@@ -414,7 +415,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
         color: active ? const Color(0xFF34302A) : const Color(0xFF1A1E24),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: active ? const Color(0xFFB98B45) : Colors.white12,
+          color: active ? const UndergroundColors.gold : Colors.white12,
         ),
       ),
       child: Row(
