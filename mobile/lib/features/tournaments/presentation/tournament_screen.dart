@@ -118,13 +118,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>{
     if(d==null)return 'To be announced';
     return d.day.toString()+'/'+d.month.toString()+'/'+d.year.toString()+' · '+d.hour.toString().padLeft(2,'0')+':'+d.minute.toString().padLeft(2,'0');
   }
-  String _duration(Object? start,Object? end){
-    final a=DateTime.tryParse(start?.toString()??'');
-    final b=DateTime.tryParse(end?.toString()??'');
-    if(a==null||b==null)return 'Duration not set';
-    final days=(b.difference(a).inMinutes/1440).ceil();
-    return days.toString()+' day'+(days==1?'':'s');
-  }
+
   @override
   void dispose(){_api.dispose();super.dispose();}
   @override
