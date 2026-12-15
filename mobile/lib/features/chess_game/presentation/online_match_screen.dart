@@ -282,7 +282,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
                 Icon(
                   Icons.circle,
                   size: 9,
-                  color: _connected ? Colors.green : Colors.orange,
+                  color: _connected ? UndergroundColors.success : UndergroundColors.gold,
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -299,7 +299,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
               ? Center(
                 child:
                     _error == null
-                        ? const CircularProgressIndicator()
+                        ? const CircularProgressIndicator(color: UndergroundColors.gold)
                         : Padding(
                           padding: const EdgeInsets.all(24),
                           child: Text(_error!, textAlign: TextAlign.center),
@@ -402,14 +402,14 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
                         padding: const EdgeInsets.only(top: 12),
                         child: Text(
                           _error!,
-                          style: const TextStyle(color: Colors.orangeAccent),
+                          style: const TextStyle(color: UndergroundColors.danger),
                         ),
                       ),
                     const SizedBox(height: 8),
                     const Text(
                       'Moves, clocks and match results are validated by the Chess Underground server.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white54, fontSize: 12),
+                      style: TextStyle(color: UndergroundColors.muted, fontSize: 12),
                     ),
                   ],
                 ),
@@ -421,7 +421,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: active ? const Color(0xFF34302A) : const Color(0xFF1A1E24),
+        color: active ? UndergroundColors.surfaceSoft : UndergroundColors.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: active ? UndergroundColors.gold : Colors.white12,
