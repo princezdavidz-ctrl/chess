@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/underground_theme.dart';
+import '../../auth/presentation/player_auth_screen.dart';
 import '../../navigation/presentation/chess_home_shell.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -24,7 +25,15 @@ class _SplashScreenState extends State<SplashScreen> {
   void _openHome() {
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => const ChessHomeShell()),
+      MaterialPageRoute<void>(
+        builder: (_) => PlayerAuthScreen(
+          onAuthenticated: (authContext) {
+            Navigator.of(authContext).pushReplacement(
+              MaterialPageRoute<void>(builder: (_) => const ChessHomeShell()),
+            );
+          },
+        ),
+      ),
     );
   }
 
