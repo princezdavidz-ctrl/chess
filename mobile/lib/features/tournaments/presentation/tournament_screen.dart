@@ -39,7 +39,7 @@ class _TournamentScreenState extends State<TournamentScreen>{
       return 'Duration not set';
     }
     final days = endDate.difference(startDate).inDays;
-    return days <= 0 ? 'Less than 1 day' : '\$days day\${days == 1 ? '' : 's'}';
+    return days <= 0 ? 'Less than 1 day' : '$days day${days == 1 ? '' : 's'}';
   }
 
   @override
