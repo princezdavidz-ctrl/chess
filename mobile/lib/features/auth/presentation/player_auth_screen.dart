@@ -4,7 +4,9 @@ import '../../../core/theme/underground_theme.dart';
 import '../../marketplace/data/marketplace_api.dart';
 
 class PlayerAuthScreen extends StatefulWidget {
-  const PlayerAuthScreen({super.key});
+  const PlayerAuthScreen({super.key, this.onAuthenticated});
+
+  final ValueChanged<BuildContext>? onAuthenticated;
 
   @override
   State<PlayerAuthScreen> createState() => _PlayerAuthScreenState();
@@ -32,7 +34,10 @@ class _PlayerAuthScreenState extends State<PlayerAuthScreen> {
   Future<void> _loadProfile() async {
     try {
       final profile = await _api.currentProfile();
-      if (mounted) setState(() => _profile = profile);
+      if (mounted) {
+        setState(() => _profile = profile);
+        if (profile != null) widget.onAuthenticated?.call(context);
+      }
     } catch (_) {
       if (mounted) setState(() => _profile = null);
     } finally {
@@ -83,6 +88,7 @@ class _PlayerAuthScreenState extends State<PlayerAuthScreen> {
           _profile = profile;
           _password.clear();
         });
+        widget.onAuthenticated?.call(context);
       }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
