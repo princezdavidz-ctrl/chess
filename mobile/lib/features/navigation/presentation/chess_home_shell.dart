@@ -7,6 +7,7 @@ import '../../ratings/presentation/competitive_stats_screen.dart';
 import '../../tournaments/presentation/tournament_screen.dart';
 import '../../chess_game/presentation/chess_practice_screen.dart';
 import '../../matchmaking/presentation/quick_play_screen.dart';
+import '../../account/presentation/player_hub_screens.dart';
 
 class ChessHomeShell extends StatefulWidget {
   const ChessHomeShell({super.key});
@@ -76,6 +77,16 @@ class _LobbyTab extends StatelessWidget {
             tooltip: 'Account',
             onPressed: () => onNavigate(4),
             icon: const Icon(Icons.account_circle_outlined),
+          ),
+          IconButton(
+            tooltip: 'Notifications',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PlayerNotificationsScreen())),
+            icon: const Icon(Icons.notifications_none_rounded),
+          ),
+          IconButton(
+            tooltip: 'Settings',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PlayerSettingsScreen())),
+            icon: const Icon(Icons.settings_outlined),
           ),
           const SizedBox(width: 4),
         ],
