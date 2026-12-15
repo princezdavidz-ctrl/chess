@@ -355,10 +355,10 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: const UndergroundColors.surfaceRaised,
+                    color: UndergroundColors.surfaceRaised,
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
-                      color: const UndergroundColors.gold.withValues(alpha: 0.4),
+                      color: UndergroundColors.gold.withValues(alpha: 0.4),
                     ),
                   ),
                   child: Column(
