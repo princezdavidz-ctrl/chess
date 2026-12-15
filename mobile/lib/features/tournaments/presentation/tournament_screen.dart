@@ -32,6 +32,16 @@ class _TournamentScreenState extends State<TournamentScreen>{
 
   @override
   void dispose(){_api.dispose();super.dispose();}
+  String _duration(Object? start, Object? end) {
+    final startDate = DateTime.tryParse(start?.toString() ?? '');
+    final endDate = DateTime.tryParse(end?.toString() ?? '');
+    if (startDate == null || endDate == null || !endDate.isAfter(startDate)) {
+      return 'Duration not set';
+    }
+    final days = endDate.difference(startDate).inDays;
+    return days <= 0 ? 'Less than 1 day' : '\$days day\${days == 1 ? '' : 's'}';
+  }
+
   @override
   Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:const Text('Tournaments'),actions:[IconButton(onPressed:_refresh,icon:const Icon(Icons.refresh))]),
