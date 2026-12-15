@@ -7,7 +7,6 @@ import 'package:chess_interface/arbiter/flutter_arbiter.dart';
 import 'package:chess_interface/chess_board_widget.dart';
 import 'package:chess_interface/chess_interface_dart.dart';
 import 'package:chess_interface/env.dart';
-import 'package:chess_interface/extensions/piece_color.dart';
 import 'package:chess_interface/models/board_theme_config.dart';
 import 'package:chess_interface/providers/chess_board_provider.dart';
 import 'package:flutter/material.dart';
