@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/theme/underground_theme.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -212,7 +213,7 @@ class _ChessPracticeScreenState extends State<ChessPracticeScreen> {
                           boardSize: boardSize,
                           onMove: (from, to) => _onHumanMove(),
                           config: BoardThemeConfig(
-                            boardColor: const Color(0xFFB98B45),
+                            boardColor: const UndergroundColors.gold,
                             materialVariety: materialsResources.keys.first,
                           ),
                         ),
