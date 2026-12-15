@@ -6,6 +6,7 @@ import 'package:chess_interface/models/board_theme_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/theme/underground_theme.dart';
 import '../../marketplace/data/marketplace_api.dart';
 
 class MatchReplayScreen extends StatefulWidget {
@@ -191,7 +192,7 @@ class _MatchReplayScreenState extends State<MatchReplayScreen> {
               ),
             );
           if (!snapshot.hasData)
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: CircularProgressIndicator(color: UndergroundColors.gold));
           final data = snapshot.data!;
           final moves =
               (data['moves'] as List<dynamic>? ?? const [])
@@ -229,11 +230,11 @@ class _MatchReplayScreenState extends State<MatchReplayScreen> {
                       const SizedBox(height: 6),
                       Text(
                         '${data['result']} · ${data['reason']}',
-                        style: const TextStyle(color: Color(0xFFE2B96F)),
+                        style: const TextStyle(color: UndergroundColors.goldBright, fontWeight: FontWeight.w800),
                       ),
                       Text(
                         '${data['initialTimeMs'] ~/ 60000} min + ${data['incrementMs'] ~/ 1000}s',
-                        style: const TextStyle(color: Colors.white60),
+                        style: const TextStyle(color: UndergroundColors.muted),
                       ),
                     ],
                   ),
@@ -253,7 +254,7 @@ class _MatchReplayScreenState extends State<MatchReplayScreen> {
                   ),
                   onMove: (_, __) {},
                   config: BoardThemeConfig(
-                    boardColor: const Color(0xFFB98B45),
+                    boardColor: UndergroundColors.gold,
                     materialVariety: materialsResources.keys.first,
                   ),
                 ),
@@ -317,8 +318,8 @@ class _MatchReplayScreenState extends State<MatchReplayScreen> {
                       label: Text('${index + 1}. ${moves[index]['san']}'),
                       backgroundColor:
                           _ply == index + 1
-                              ? const Color(0xFF6B542F)
-                              : const Color(0xFF20252D),
+                              ? UndergroundColors.goldDeep
+                              : UndergroundColors.surfaceRaised,
                       onPressed: () => _step(index + 1, total),
                     ),
                 ],
