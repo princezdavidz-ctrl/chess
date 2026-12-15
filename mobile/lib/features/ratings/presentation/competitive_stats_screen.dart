@@ -181,7 +181,7 @@ class _CompetitiveStatsScreenState extends State<CompetitiveStatsScreen>
                     )),
                     leading: Icon(
                       result == 'win' ? Icons.emoji_events : result == 'draw' ? Icons.handshake_outlined : Icons.close,
-                      color: result == 'win' ? const UndergroundColors.goldBright : Colors.white60,
+                      color: result == 'win' ? UndergroundColors.goldBright : Colors.white60,
                     ),
                     title: Text('${result.toUpperCase()} · ${opponent['displayName'] ?? opponent['username'] ?? 'Opponent'}'),
                     subtitle: Text(
@@ -234,7 +234,7 @@ class _CompetitiveStatsScreenState extends State<CompetitiveStatsScreen>
                 builder: (_) => PlayerProfileScreen(playerId: player['userId'].toString()),
               )),
               leading: CircleAvatar(
-                backgroundColor: const UndergroundColors.gold.withValues(alpha: 0.18),
+                backgroundColor: UndergroundColors.gold.withValues(alpha: 0.18),
                 child: Text('${player['rank']}'),
               ),
               title: Text(player['displayName']?.toString() ?? player['username'].toString()),
