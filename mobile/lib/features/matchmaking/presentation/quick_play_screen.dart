@@ -20,9 +20,7 @@ class _QuickPlayScreenState extends State<QuickPlayScreen> {
   bool _busy = false;
   bool _openingMatch = false;
   String _status = 'idle';
-  String? _queueId;
   String? _error;
-  DateTime? _queuedAt;
 
   @override
   void initState() {
@@ -36,11 +34,8 @@ class _QuickPlayScreenState extends State<QuickPlayScreen> {
       if (!mounted) return;
       setState(() {
         _status = result['status']?.toString() ?? 'idle';
-        _queueId = result['queueId']?.toString();
         if (result['initialTimeMs'] is num) _initialTimeMs = (result['initialTimeMs'] as num).toInt();
         if (result['incrementMs'] is num) _incrementMs = (result['incrementMs'] as num).toInt();
-        final createdAt = result['createdAt']?.toString();
-        _queuedAt = createdAt == null ? null : DateTime.tryParse(createdAt);
         if (_status == 'waiting' || _status == 'matching') {
           _startPolling();
         } else {
@@ -77,10 +72,8 @@ class _QuickPlayScreenState extends State<QuickPlayScreen> {
       if (!mounted) return;
       setState(() {
         _status = result['status']?.toString() ?? 'waiting';
-        _queueId = result['queueId']?.toString();
         if (result['initialTimeMs'] is num) _initialTimeMs = (result['initialTimeMs'] as num).toInt();
         if (result['incrementMs'] is num) _incrementMs = (result['incrementMs'] as num).toInt();
-        _queuedAt = DateTime.now();
       });
       await _openIfMatched(result);
       if (_status == 'waiting' || _status == 'matching') _startPolling();
@@ -102,8 +95,6 @@ class _QuickPlayScreenState extends State<QuickPlayScreen> {
       _stopPolling();
       setState(() {
         _status = 'idle';
-        _queueId = null;
-        _queuedAt = null;
       });
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -127,8 +118,6 @@ class _QuickPlayScreenState extends State<QuickPlayScreen> {
     if (mounted) {
       setState(() {
         _status = 'idle';
-        _queueId = null;
-        _queuedAt = null;
       });
     }
   }
