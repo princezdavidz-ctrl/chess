@@ -213,7 +213,7 @@ class _ChessPracticeScreenState extends State<ChessPracticeScreen> {
                           boardSize: boardSize,
                           onMove: (from, to) => _onHumanMove(),
                           config: BoardThemeConfig(
-                            boardColor: const UndergroundColors.gold,
+                            boardColor: UndergroundColors.gold,
                             materialVariety: materialsResources.keys.first,
                           ),
                         ),
