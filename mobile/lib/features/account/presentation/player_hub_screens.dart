@@ -80,7 +80,6 @@ class _PlayerSettingsScreenState extends State<PlayerSettingsScreen> {
   bool _coordinates = true;
   bool _confirmResign = true;
   String _boardStyle = 'Classic gold';
-  bool _preferencesLoaded = false;
 
   @override
   void initState() {
@@ -97,7 +96,6 @@ class _PlayerSettingsScreenState extends State<PlayerSettingsScreen> {
       _coordinates = preferences.getBool('player_coordinates') ?? true;
       _confirmResign = preferences.getBool('player_confirm_resign') ?? true;
       _boardStyle = preferences.getString('player_board_style') ?? 'Classic gold';
-      _preferencesLoaded = true;
     });
   }
 
