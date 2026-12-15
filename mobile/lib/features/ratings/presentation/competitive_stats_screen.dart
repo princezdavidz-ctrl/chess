@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/underground_theme.dart';
 
 import '../../marketplace/data/marketplace_api.dart';
 import 'match_replay_screen.dart';
@@ -93,7 +94,7 @@ class _CompetitiveStatsScreenState extends State<CompetitiveStatsScreen>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.lock_outline, size: 40, color: Color(0xFFB98B45)),
+                    const Icon(Icons.lock_outline, size: 40, color: UndergroundColors.gold),
                     const SizedBox(height: 12),
                     Text(snapshot.error.toString(), textAlign: TextAlign.center),
                     TextButton(onPressed: _refresh, child: const Text('Try again')),
@@ -133,14 +134,14 @@ class _CompetitiveStatsScreenState extends State<CompetitiveStatsScreen>
             return Card(
               margin: const EdgeInsets.only(bottom: 10),
               child: ListTile(
-                leading: const Icon(Icons.emoji_events_outlined, color: Color(0xFFB98B45), size: 30),
+                leading: const Icon(Icons.emoji_events_outlined, color: UndergroundColors.gold, size: 30),
                 title: Text(_categories[category] ?? category),
                 subtitle: Text(
                   '${rating['gamesPlayed']} games · ${rating['wins']}W ${rating['draws']}D ${rating['losses']}L',
                 ),
                 trailing: Text(
                   '${rating['rating']}',
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFFE2B96F)),
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: UndergroundColors.goldBright),
                 ),
               ),
             );
@@ -180,7 +181,7 @@ class _CompetitiveStatsScreenState extends State<CompetitiveStatsScreen>
                     )),
                     leading: Icon(
                       result == 'win' ? Icons.emoji_events : result == 'draw' ? Icons.handshake_outlined : Icons.close,
-                      color: result == 'win' ? const Color(0xFFE2B96F) : Colors.white60,
+                      color: result == 'win' ? const UndergroundColors.goldBright : Colors.white60,
                     ),
                     title: Text('${result.toUpperCase()} · ${opponent['displayName'] ?? opponent['username'] ?? 'Opponent'}'),
                     subtitle: Text(
@@ -233,14 +234,14 @@ class _CompetitiveStatsScreenState extends State<CompetitiveStatsScreen>
                 builder: (_) => PlayerProfileScreen(playerId: player['userId'].toString()),
               )),
               leading: CircleAvatar(
-                backgroundColor: const Color(0xFFB98B45).withValues(alpha: 0.18),
+                backgroundColor: const UndergroundColors.gold.withValues(alpha: 0.18),
                 child: Text('${player['rank']}'),
               ),
               title: Text(player['displayName']?.toString() ?? player['username'].toString()),
               subtitle: Text('${player['gamesPlayed']} games · ${player['wins']} wins'),
               trailing: Text(
                 player['rating'].toString(),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: Color(0xFFE2B96F)),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: UndergroundColors.goldBright),
               ),
             ),
           )),
