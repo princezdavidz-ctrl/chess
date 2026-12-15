@@ -45,15 +45,37 @@ class _PlayerAuthScreenState extends State<PlayerAuthScreen> {
     if (_registering) {
       final email = _email.text.trim();
       final username = _username.text.trim();
-      if (!RegExp(r'^[^\\s@]+@[^\\s@]+\\.[^\\s@]+
+      if (!email.contains('@') || !email.substring(email.indexOf('@') + 1).contains('.')) {
+        setState(() => _error = 'Enter a valid email address.');
+        return;
+      }
+      if (username.length < 3 || username.length > 24) {
+        setState(() => _error = 'Username must be between 3 and 24 characters.');
+        return;
+      }
+      if (!RegExp(r'^[A-Za-z0-9_]+$').hasMatch(username)) {
+        setState(() => _error = 'Username can contain only letters, numbers and underscores.');
+        return;
+      }
+      if (password.length < 10 || password.length > 72) {
+        setState(() => _error = 'Password must be between 10 and 72 characters.');
+        return;
+      }
+    } else if (_emailOrUsername.text.trim().isEmpty || password.isEmpty) {
+      setState(() => _error = 'Enter your email or username and password.');
+      return;
+    }
+
+    setState(() { _busy = true; _error = null; });
+    try {
       if (_registering) {
         await _api.register(
           email: _email.text.trim(),
           username: _username.text.trim(),
-          password: _password.text,
+          password: password,
         );
       } else {
-        await _api.login(_emailOrUsername.text.trim(), _password.text);
+        await _api.login(_emailOrUsername.text.trim(), password);
       }
       final profile = await _api.currentProfile();
       if (mounted) {
