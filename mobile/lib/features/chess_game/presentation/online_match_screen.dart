@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/theme/underground_theme.dart';
 import 'dart:convert';
 
 import 'package:chess_interface/arbiter/flutter_arbiter.dart';
@@ -10,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:socket_io_client/socket_io_client.dart' as io;
+
+import 'match_result_screen.dart';
 
 class OnlineMatchScreen extends StatefulWidget {
   const OnlineMatchScreen({super.key, required this.gameId});
@@ -254,6 +257,13 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
         game?['fen']?.toString() ??
         'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
     final completed = game?['phase'] == 'completed';
+    if (completed && game != null) {
+      return MatchResultScreen(
+        gameId: widget.gameId,
+        game: game,
+        currentUserId: _userId,
+      );
+    }
     final activeColor =
         (game?['clock'] as Map<String, dynamic>?)?['activeColor'];
     final boardSize = (MediaQuery.sizeOf(context).width - 32).clamp(
@@ -272,7 +282,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
                 Icon(
                   Icons.circle,
                   size: 9,
-                  color: _connected ? Colors.green : Colors.orange,
+                  color: _connected ? UndergroundColors.success : UndergroundColors.gold,
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -289,7 +299,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
               ? Center(
                 child:
                     _error == null
-                        ? const CircularProgressIndicator()
+                        ? const CircularProgressIndicator(color: UndergroundColors.gold)
                         : Padding(
                           padding: const EdgeInsets.all(24),
                           child: Text(_error!, textAlign: TextAlign.center),
@@ -321,7 +331,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
                         boardSize: boardSize,
                         onMove: _onMove,
                         config: BoardThemeConfig(
-                          boardColor: const Color(0xFFB98B45),
+                          boardColor: UndergroundColors.gold,
                           materialVariety: materialsResources.keys.first,
                         ),
                       ),
@@ -392,14 +402,14 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
                         padding: const EdgeInsets.only(top: 12),
                         child: Text(
                           _error!,
-                          style: const TextStyle(color: Colors.orangeAccent),
+                          style: const TextStyle(color: UndergroundColors.danger),
                         ),
                       ),
                     const SizedBox(height: 8),
                     const Text(
                       'Moves, clocks and match results are validated by the Chess Underground server.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white54, fontSize: 12),
+                      style: TextStyle(color: UndergroundColors.muted, fontSize: 12),
                     ),
                   ],
                 ),
@@ -411,10 +421,10 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: active ? const Color(0xFF34302A) : const Color(0xFF1A1E24),
+        color: active ? UndergroundColors.surfaceSoft : UndergroundColors.surface,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: active ? const Color(0xFFB98B45) : Colors.white12,
+          color: active ? UndergroundColors.gold : Colors.white12,
         ),
       ),
       child: Row(

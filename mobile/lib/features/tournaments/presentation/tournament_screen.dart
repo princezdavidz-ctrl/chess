@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/underground_theme.dart';
 import '../../marketplace/data/marketplace_api.dart';
 import '../../chess_game/presentation/online_match_screen.dart';
 
@@ -28,32 +29,36 @@ class _TournamentScreenState extends State<TournamentScreen>{
     if(d==null)return 'Date to be announced';
     return d.day.toString()+'/'+d.month.toString()+'/'+d.year.toString()+' · '+d.hour.toString().padLeft(2,'0')+':'+d.minute.toString().padLeft(2,'0');
   }
-  String _duration(Object? start,Object? end){
-    final a=DateTime.tryParse(start?.toString()??'');
-    final b=DateTime.tryParse(end?.toString()??'');
-    if(a==null||b==null)return 'Duration not set';
-    final days=(b.difference(a).inMinutes/1440).ceil();
-    return days.toString()+' day'+(days==1?'':'s');
-  }
+
   @override
   void dispose(){_api.dispose();super.dispose();}
+  String _duration(Object? start, Object? end) {
+    final startDate = DateTime.tryParse(start?.toString() ?? '');
+    final endDate = DateTime.tryParse(end?.toString() ?? '');
+    if (startDate == null || endDate == null || !endDate.isAfter(startDate)) {
+      return 'Duration not set';
+    }
+    final days = endDate.difference(startDate).inDays;
+    return days <= 0 ? 'Less than 1 day' : '$days day${days == 1 ? '' : 's'}';
+  }
+
   @override
   Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:const Text('Tournaments'),actions:[IconButton(onPressed:_refresh,icon:const Icon(Icons.refresh))]),
     body:FutureBuilder<List<Map<String,dynamic>>>(future:_future,builder:(context,snapshot){
-      if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+      if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator(color:UndergroundColors.gold));
       if(snapshot.hasError)return _StateMessage(message:snapshot.error.toString(),retry:_refresh);
       final items=snapshot.data??[];
       if(items.isEmpty)return const _StateMessage(message:'Published tournaments will appear here.');
       return RefreshIndicator(onRefresh:_refresh,child:ListView(padding:const EdgeInsets.all(16),children:[
-        const Text('COMPETE WITH THE COMMUNITY',style:TextStyle(color:Color(0xFFB98B45),letterSpacing:1.4,fontWeight:FontWeight.w800,fontSize:11)),
+        const Text('COMPETE WITH THE COMMUNITY',style:TextStyle(color:UndergroundColors.gold,letterSpacing:1.4,fontWeight:FontWeight.w800,fontSize:11)),
         const SizedBox(height:8),Text('Find your next challenge.',style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w800)),
         const SizedBox(height:16),
-        for(final t in items)Card(color:const Color(0xFF1A1E25),child:InkWell(
+        for(final t in items)Card(color:UndergroundColors.surface,child:InkWell(
           onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>TournamentDetailScreen(tournamentId:t['id'].toString()))),
           child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Row(children:[const Icon(Icons.emoji_events_outlined,color:Color(0xFFB98B45)),const SizedBox(width:10),Expanded(child:Text(t['name']?.toString()??'Tournament',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:17))),Text((t['status']?.toString()??'').replaceAll('_',' ').toUpperCase(),style:const TextStyle(color:Color(0xFFB98B45),fontSize:9,fontWeight:FontWeight.w800))]),
-            if((t['description']?.toString()??'').isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(t['description'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70))),
+            Row(children:[const Icon(Icons.emoji_events_outlined,color:UndergroundColors.gold),const SizedBox(width:10),Expanded(child:Text(t['name']?.toString()??'Tournament',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:17))),Text((t['status']?.toString()??'').replaceAll('_',' ').toUpperCase(),style:const TextStyle(color:UndergroundColors.gold,fontSize:9,fontWeight:FontWeight.w800))]),
+            if((t['description']?.toString()??'').isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(t['description'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:UndergroundColors.muted))),
             const SizedBox(height:12),
             _Meta(icon:Icons.calendar_today,label:'Starts '+_date(t['starts_at'])),
             _Meta(icon:Icons.event_available,label:'Ends '+_date(t['ends_at'])+' · '+_duration(t['starts_at'],t['ends_at'])),
@@ -65,7 +70,7 @@ class _TournamentScreenState extends State<TournamentScreen>{
             _Meta(icon:Icons.account_tree,label:t['format']=='swiss'?'Swiss':'Knockout'),
             _Meta(icon:Icons.people_outline,label:(t['registered_players']??0).toString()+' / '+(t['max_players']??0).toString()+' players'),
             _Meta(icon:Icons.timer_outlined,label:(((t['initial_time_ms'] as num?)?.toInt()??0)~/60000).toString()+' min + '+(((t['increment_ms'] as num?)?.toInt()??0)~/1000).toString()+'s'),
-            const SizedBox(height:10),const Align(alignment:Alignment.centerRight,child:Text('VIEW DETAILS  →',style:TextStyle(color:Color(0xFFB98B45),fontWeight:FontWeight.w800,fontSize:11))),
+            const SizedBox(height:10),const Align(alignment:Alignment.centerRight,child:Text('VIEW DETAILS  →',style:TextStyle(color:UndergroundColors.gold,fontWeight:FontWeight.w800,fontSize:11))),
           ])),
         )),
       ]));
@@ -117,13 +122,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>{
     if(d==null)return 'To be announced';
     return d.day.toString()+'/'+d.month.toString()+'/'+d.year.toString()+' · '+d.hour.toString().padLeft(2,'0')+':'+d.minute.toString().padLeft(2,'0');
   }
-  String _duration(Object? start,Object? end){
-    final a=DateTime.tryParse(start?.toString()??'');
-    final b=DateTime.tryParse(end?.toString()??'');
-    if(a==null||b==null)return 'Duration not set';
-    final days=(b.difference(a).inMinutes/1440).ceil();
-    return days.toString()+' day'+(days==1?'':'s');
-  }
+
   @override
   void dispose(){_api.dispose();super.dispose();}
   @override
@@ -136,8 +135,8 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>{
     return Scaffold(appBar:AppBar(title:const Text('Tournament details'),actions:[IconButton(onPressed:_load,icon:const Icon(Icons.refresh))]),
       body:_loading?const Center(child:CircularProgressIndicator()):_error!=null?_StateMessage(message:_error!,retry:_load):t==null?const _StateMessage(message:'Tournament unavailable'):RefreshIndicator(
         onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:[
-          Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:const Color(0xFF1A1E25),borderRadius:BorderRadius.circular(16)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text((t['format']?.toString()??'tournament').toUpperCase(),style:const TextStyle(color:Color(0xFFB98B45),fontWeight:FontWeight.w800,letterSpacing:1.3)),
+          Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:UndergroundColors.surface,borderRadius:BorderRadius.circular(16)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text((t['format']?.toString()??'tournament').toUpperCase(),style:const TextStyle(color:UndergroundColors.gold,fontWeight:FontWeight.w800,letterSpacing:1.3)),
             const SizedBox(height:8),Text(t['name']?.toString()??'Tournament',style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w800)),
             if((t['description']?.toString()??'').isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(t['description'].toString(),style:const TextStyle(color:Colors.white70))),
             const SizedBox(height:16),
@@ -155,7 +154,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>{
           const SizedBox(height:22),const Text('ROUNDS & MATCHES',style:TextStyle(fontWeight:FontWeight.w800,fontSize:17)),
           if(_rounds.isEmpty)const Padding(padding:EdgeInsets.all(16),child:Text('Pairings will appear when the organizer starts the tournament.',style:TextStyle(color:Colors.white54))),
           for(final round in _rounds)...[
-            Padding(padding:const EdgeInsets.only(top:14,bottom:6),child:Text('ROUND '+round['roundNumber'].toString()+' · '+(round['status']??'').toString().toUpperCase(),style:const TextStyle(color:Color(0xFFB98B45),fontWeight:FontWeight.w800))),
+            Padding(padding:const EdgeInsets.only(top:14,bottom:6),child:Text('ROUND '+round['roundNumber'].toString()+' · '+(round['status']??'').toString().toUpperCase(),style:const TextStyle(color:UndergroundColors.gold,fontWeight:FontWeight.w800))),
             for(final p in (round['pairings'] as List<dynamic>? ?? const []).cast<Map<String,dynamic>>())_PairingTile(pairing:p,currentUserId:_currentUserId),
           ],
           const SizedBox(height:22),const Text('STANDINGS',style:TextStyle(fontWeight:FontWeight.w800,fontSize:17)),
@@ -176,11 +175,11 @@ class _PairingTile extends StatelessWidget{
     final black=pairing['black'] as Map<String,dynamic>?;
     final gameId=pairing['gameId']?.toString();
     final isPlayer=white['userId']?.toString()==currentUserId||black?['userId']?.toString()==currentUserId;
-    return Card(color:const Color(0xFF1A1E25),child:ListTile(
+    return Card(color:UndergroundColors.surface,child:ListTile(
       leading:CircleAvatar(child:Text((pairing['boardNumber']??'-').toString())),
       title:Text((white['displayName']??'Player').toString()+(black==null?' · BYE':' vs '+(black['displayName']??'Player').toString()),style:const TextStyle(fontWeight:FontWeight.w700)),
       subtitle:Text(black==null?'Bye awarded':(pairing['outcome']?.toString()??pairing['status']?.toString()??'Scheduled').toUpperCase()),
-      trailing:gameId==null?null:Icon(isPlayer?Icons.play_circle_outline:Icons.lock_outline,color:isPlayer?const Color(0xFFB98B45):Colors.white38),
+      trailing:gameId==null?null:Icon(isPlayer?Icons.play_circle_outline:Icons.lock_outline,color:isPlayer?UndergroundColors.gold:Colors.white38),
       onTap:gameId==null||!isPlayer?null:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>OnlineMatchScreen(gameId:gameId))),
     ));
   }
@@ -189,7 +188,7 @@ class _StandingTile extends StatelessWidget{
   const _StandingTile({required this.rank,required this.player});
   final int rank;final Map<String,dynamic> player;
   @override
-  Widget build(BuildContext context)=>ListTile(dense:true,leading:Text('#'+rank.toString(),style:const TextStyle(color:Color(0xFFB98B45),fontWeight:FontWeight.w800)),title:Text(player['display_name']?.toString()??player['username']?.toString()??'Player'),subtitle:Text((player['wins']??0).toString()+'W · '+(player['draws']??0).toString()+'D · '+(player['losses']??0).toString()+'L'),trailing:Text((player['points']??0).toString()+' pts',style:const TextStyle(color:Color(0xFFB98B45),fontWeight:FontWeight.w800)));
+  Widget build(BuildContext context)=>ListTile(dense:true,leading:Text('#'+rank.toString(),style:const TextStyle(color:UndergroundColors.gold,fontWeight:FontWeight.w800)),title:Text(player['display_name']?.toString()??player['username']?.toString()??'Player'),subtitle:Text((player['wins']??0).toString()+'W · '+(player['draws']??0).toString()+'D · '+(player['losses']??0).toString()+'L'),trailing:Text((player['points']??0).toString()+' pts',style:const TextStyle(color:UndergroundColors.gold,fontWeight:FontWeight.w800)));
 }
 class _Meta extends StatelessWidget{
   const _Meta({required this.icon,required this.label});

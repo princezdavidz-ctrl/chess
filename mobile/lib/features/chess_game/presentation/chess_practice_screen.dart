@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/theme/underground_theme.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -6,7 +7,6 @@ import 'package:chess_interface/arbiter/flutter_arbiter.dart';
 import 'package:chess_interface/chess_board_widget.dart';
 import 'package:chess_interface/chess_interface_dart.dart';
 import 'package:chess_interface/env.dart';
-import 'package:chess_interface/extensions/piece_color.dart';
 import 'package:chess_interface/models/board_theme_config.dart';
 import 'package:chess_interface/providers/chess_board_provider.dart';
 import 'package:flutter/material.dart';
@@ -212,7 +212,7 @@ class _ChessPracticeScreenState extends State<ChessPracticeScreen> {
                           boardSize: boardSize,
                           onMove: (from, to) => _onHumanMove(),
                           config: BoardThemeConfig(
-                            boardColor: const Color(0xFFB98B45),
+                            boardColor: UndergroundColors.gold,
                             materialVariety: materialsResources.keys.first,
                           ),
                         ),

@@ -2,6 +2,7 @@ import 'package:chess_interface/providers/chess_board_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'core/theme/underground_theme.dart';
 import 'features/splash/presentation/splash_screen.dart';
 
 void main() {
@@ -22,15 +23,7 @@ class ChessUndergroundApp extends StatelessWidget {
     return MaterialApp(
       title: 'Chess Underground',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFB98B45),
-          brightness: Brightness.dark,
-        ),
-        scaffoldBackgroundColor: const Color(0xFF101216),
-        useMaterial3: true,
-      ),
+      theme: UndergroundTheme.dark,
       home: const SplashScreen(),
     );
   }

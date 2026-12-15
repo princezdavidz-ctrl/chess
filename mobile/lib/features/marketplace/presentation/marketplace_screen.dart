@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../../../core/theme/underground_theme.dart';
 import 'package:flutter/material.dart';
 
 import '../data/marketplace_api.dart';
@@ -314,7 +315,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                     const Icon(
                       Icons.lock_outline,
                       size: 42,
-                      color: Color(0xFFB98B45),
+                      color: UndergroundColors.gold,
                     ),
                     const SizedBox(height: 12),
                     Text(
@@ -354,10 +355,10 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF20242B),
+                    color: UndergroundColors.surfaceRaised,
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
-                      color: const Color(0xFFB98B45).withValues(alpha: 0.4),
+                      color: UndergroundColors.gold.withValues(alpha: 0.4),
                     ),
                   ),
                   child: Column(
@@ -433,7 +434,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                     child: ListTile(
                       leading: const Icon(
                         Icons.sports_esports,
-                        color: Color(0xFFB98B45),
+                        color: UndergroundColors.gold,
                       ),
                       title: Text(
                         'Match · ${game['id'].toString().substring(0, 8)}',
@@ -493,7 +494,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                             children: [
                               const Icon(
                                 Icons.person_outline,
-                                color: Color(0xFFB98B45),
+                                color: UndergroundColors.gold,
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -505,7 +506,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                                 'KES ${stake.toStringAsFixed(2)}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  color: Color(0xFFE2B96F),
+                                  color: UndergroundColors.goldBright,
                                 ),
                               ),
                             ],
