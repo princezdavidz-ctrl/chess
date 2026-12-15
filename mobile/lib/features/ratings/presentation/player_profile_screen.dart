@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../marketplace/data/marketplace_api.dart';
-import 'match_replay_screen.dart';
 
 class PlayerProfileScreen extends StatefulWidget {
   const PlayerProfileScreen({super.key, required this.playerId});
