@@ -322,7 +322,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
                         boardSize: boardSize,
                         onMove: _onMove,
                         config: BoardThemeConfig(
-                          boardColor: const UndergroundColors.gold,
+                          boardColor: UndergroundColors.gold,
                           materialVariety: materialsResources.keys.first,
                         ),
                       ),
@@ -415,7 +415,7 @@ class _OnlineMatchScreenState extends State<OnlineMatchScreen> {
         color: active ? const Color(0xFF34302A) : const Color(0xFF1A1E24),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: active ? const UndergroundColors.gold : Colors.white12,
+          color: active ? UndergroundColors.gold : Colors.white12,
         ),
       ),
       child: Row(
