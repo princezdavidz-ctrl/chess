@@ -23,6 +23,7 @@ test("authenticated Socket.IO players receive authoritative shared game state", 
     const anonymous = createClient(url, {
       transports: ["websocket"], reconnection: false, timeout: 5_000,
     });
+    clients.push(anonymous);
     await new Promise<void>((resolve, reject) => {
       anonymous.once("connect", () => reject(new Error("Anonymous socket unexpectedly connected")));
       anonymous.once("connect_error", () => resolve());
