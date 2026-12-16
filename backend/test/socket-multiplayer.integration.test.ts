@@ -184,6 +184,20 @@ test("authenticated Socket.IO players receive authoritative shared game state", 
     const { matchmaking } = await import("../src/server");
     assert.ok(matchmaking, "PostgreSQL-backed matchmaking must be enabled");
     const queueInput = { initialTimeMs: 300_000, incrementMs: 0 };
+    const duplicateQueueUser = await register("queueduplicate");
+    const duplicateQueueResults = await Promise.all([
+      matchmaking.join(duplicateQueueUser.user.id, queueInput),
+      matchmaking.join(duplicateQueueUser.user.id, { initialTimeMs: 600_000, incrementMs: 0 }),
+    ]);
+    assert.equal(duplicateQueueResults.every((result) => result.status === "waiting"), true);
+    const duplicateQueueStatus = await matchmaking.status(duplicateQueueUser.user.id);
+    assert.equal(duplicateQueueStatus.status, "waiting");
+    const activeQueueCount = await authPool!.query<{ count: string }>(
+      "SELECT count(*)::text AS count FROM chess_matchmaking_queue WHERE user_id=$1 AND status IN ('waiting','matching')",
+      [duplicateQueueUser.user.id],
+    );
+    assert.equal(Number(activeQueueCount.rows[0].count), 1);
+
     const paired = await Promise.all([
       matchmaking.join(queueA.user.id, queueInput),
       matchmaking.join(queueB.user.id, queueInput),
