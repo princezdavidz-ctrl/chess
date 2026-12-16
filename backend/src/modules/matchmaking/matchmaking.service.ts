@@ -38,6 +38,13 @@ export class MatchmakingService {
     let opponentId = "";
     try {
       await client.query("BEGIN");
+      // Serialize queue matching for an identical time control. Without this,
+      // two concurrent joins can each miss the other's uncommitted row and both wait.
+      const matchingKey = `${category}:${input.initialTimeMs}:${input.incrementMs}`;
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+        [matchingKey],
+      );
       const existing = await client.query<{
         id: string; status: string; matched_game_id: string | null;
         initial_time_ms: number; increment_ms: number;
