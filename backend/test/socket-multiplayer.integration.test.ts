@@ -20,6 +20,15 @@ test("authenticated Socket.IO players receive authoritative shared game state", 
     });
     const address = server.address() as AddressInfo;
     const url = `http://127.0.0.1:${address.port}`;
+    const anonymous = createClient(url, {
+      transports: ["websocket"], reconnection: false, timeout: 5_000,
+    });
+    await new Promise<void>((resolve, reject) => {
+      anonymous.once("connect", () => reject(new Error("Anonymous socket unexpectedly connected")));
+      anonymous.once("connect_error", () => resolve());
+    });
+    anonymous.disconnect();
+
     const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
     const register = (name: string) => auth.register({
       email: `${name}.${suffix}@example.test`,
