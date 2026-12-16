@@ -36,7 +36,7 @@ class _PlayerAuthScreenState extends State<PlayerAuthScreen> {
       final profile = await _api.currentProfile();
       if (mounted) {
         setState(() => _profile = profile);
-        if (profile != null) widget.onAuthenticated?.call(context);
+        widget.onAuthenticated?.call(context);
       }
     } catch (_) {
       if (mounted) setState(() => _profile = null);
