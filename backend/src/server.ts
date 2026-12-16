@@ -611,8 +611,14 @@ io.on("connection", (socket) => {
   });
 });
 
-// Export the transport for isolated protocol tests. Test imports must never bind a public port.
-export { server, io };
+// Export explicit test seams; production routes and authentication remain unchanged.
+export { server, io, games, auth, authPool };
+
+export async function closeServerForTests(): Promise<void> {
+  await new Promise<void>((resolve) => io.close(() => resolve()));
+  if ("close" in games && typeof games.close === "function") await games.close();
+  await authPool?.end();
+}
 
 if (process.env.NODE_ENV !== "test") {
   server.listen(port, () => process.stdout.write(`Chess Underground API listening on ${port}\n`));
