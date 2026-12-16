@@ -38,6 +38,17 @@ export class MatchmakingService {
     let opponentId = "";
     try {
       await client.query("BEGIN");
+      // Serialize each player's queue lifecycle across different time controls.
+      // Then serialize candidate matching for this exact time control.
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+        [`user:${userId}`],
+      );
+      const matchingKey = `match:${category}:${input.initialTimeMs}:${input.incrementMs}`;
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+        [matchingKey],
+      );
       const existing = await client.query<{
         id: string; status: string; matched_game_id: string | null;
         initial_time_ms: number; increment_ms: number;

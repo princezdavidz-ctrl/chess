@@ -12,6 +12,7 @@ export interface GameRepository {
   findById(gameId: string): Promise<GameSnapshot | null>;
   save(snapshot: GameSnapshot, expectedVersion: number): Promise<void>;
   listActiveForUser(userId: string, limit: number): Promise<GameSnapshot[]>;
+  close?(): Promise<void>;
 }
 
 export class GameRepositoryConflictError extends Error {

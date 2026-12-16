@@ -611,5 +611,15 @@ io.on("connection", (socket) => {
   });
 });
 
-server.listen(port, () => process.stdout.write(`Chess Underground API listening on ${port}
-`));
+// Export explicit test seams; production routes and authentication remain unchanged.
+export { server, io, games, auth, authPool, matchmaking };
+
+export async function closeServerForTests(): Promise<void> {
+  await new Promise<void>((resolve) => io.close(() => resolve()));
+  if ("close" in games && typeof games.close === "function") await games.close();
+  await authPool?.end();
+}
+
+if (process.env.NODE_ENV !== "test") {
+  server.listen(port, () => process.stdout.write(`Chess Underground API listening on ${port}\n`));
+}
