@@ -615,6 +615,5 @@ io.on("connection", (socket) => {
 export { server, io };
 
 if (process.env.NODE_ENV !== "test") {
-  server.listen(port, () => process.stdout.write(`Chess Underground API listening on ${port}
+  server.listen(port, () => process.stdout.write(`Chess Underground API listening on ${port}\n`));
 }
-`));
