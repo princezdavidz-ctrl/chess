@@ -1,0 +1,132 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { io as createClient, type Socket } from "socket.io-client";
+import type { AddressInfo } from "node:net";
+
+const enabled = Boolean(process.env.DATABASE_URL && process.env.AUTH_ACCESS_SECRET);
+
+test("authenticated Socket.IO players receive authoritative shared game state", { skip: !enabled }, async () => {
+  process.env.NODE_ENV = "test";
+  const { server, games, auth, closeServerForTests } = await import("../src/server");
+  assert.ok(auth, "PostgreSQL-backed authentication must be enabled");
+  assert.ok("createGame" in games);
+
+  const clients: Socket[] = [];
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, () => { server.removeListener("error", reject); resolve(); });
+    });
+    const address = server.address() as AddressInfo;
+    const url = `http://127.0.0.1:${address.port}`;
+    const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+    const register = (name: string) => auth.register({
+      email: `${name}.${suffix}@example.test`,
+      username: `${name}_${suffix}`,
+      password: "ChessTestPassword123",
+      displayName: name,
+    });
+    const [white, black, outsider] = await Promise.all([
+      register("white"), register("black"), register("outsider"),
+    ]);
+
+    const connect = async (accessToken: string): Promise<Socket> => {
+      const socket = createClient(url, {
+        auth: { accessToken }, transports: ["websocket"], reconnection: false,
+        timeout: 5_000,
+      });
+      clients.push(socket);
+      await new Promise<void>((resolve, reject) => {
+        socket.once("connect", resolve);
+        socket.once("connect_error", reject);
+      });
+      return socket;
+    };
+    const [whiteSocket, blackSocket, outsiderSocket] = await Promise.all([
+      connect(white.accessToken), connect(black.accessToken), connect(outsider.accessToken),
+    ]);
+    const makeGame = () => games.createGame({
+      whiteUserId: white.user.id, blackUserId: black.user.id,
+      timeControl: { initialTimeMs: 120_000, incrementMs: 0 },
+    });
+    const ack = (socket: Socket, event: string, payload: unknown) =>
+      new Promise<{ ok: boolean; game?: any; error?: { code: string; message: string } }>((resolve, reject) => {
+        socket.timeout(5_000).emit(event, payload, (error: Error | null, result: any) => {
+          if (error) reject(error); else resolve(result);
+        });
+      });
+    const waitForVersion = (socket: Socket, version: number) =>
+      new Promise<any>((resolve, reject) => {
+        const timer = setTimeout(() => { socket.off("game:state", listener); reject(new Error("Timed out waiting for game state")); }, 5_000);
+        const listener = (state: any) => {
+          if (state.version === version) { clearTimeout(timer); socket.off("game:state", listener); resolve(state); }
+        };
+        socket.on("game:state", listener);
+      });
+
+    const game = await makeGame();
+    const [whiteJoin, blackJoin] = await Promise.all([
+      ack(whiteSocket, "game:join", { gameId: game.id }),
+      ack(blackSocket, "game:join", { gameId: game.id }),
+    ]);
+    assert.equal(whiteJoin.ok, true);
+    assert.equal(blackJoin.ok, true);
+    assert.equal(whiteJoin.game.id, blackJoin.game.id);
+    assert.equal(whiteJoin.game.version, blackJoin.game.version);
+
+    const unauthorized = await ack(outsiderSocket, "game:join", { gameId: game.id });
+    assert.equal(unauthorized.ok, false);
+    assert.equal(unauthorized.error?.code, "NOT_A_PLAYER");
+
+    const whiteBroadcast = waitForVersion(whiteSocket, game.version + 1);
+    const blackBroadcast = waitForVersion(blackSocket, game.version + 1);
+    const moved = await ack(whiteSocket, "game:move", {
+      gameId: game.id, expectedVersion: game.version, move: { from: "e2", to: "e4" },
+    });
+    assert.equal(moved.ok, true);
+    const [whiteState, blackState] = await Promise.all([whiteBroadcast, blackBroadcast]);
+    assert.equal(whiteState.fen, blackState.fen);
+    assert.equal(whiteState.moves.at(-1).san, "e4");
+
+    const stale = await ack(blackSocket, "game:move", {
+      gameId: game.id, expectedVersion: game.version, move: { from: "e7", to: "e5" },
+    });
+    assert.equal(stale.ok, false);
+    assert.equal(stale.error?.code, "STALE_VERSION");
+    const persisted = await games.getGame(game.id);
+    assert.equal(persisted.version, game.version + 1);
+    assert.equal(persisted.moves.length, 1);
+
+    const drawGame = await makeGame();
+    await Promise.all([
+      ack(whiteSocket, "game:join", { gameId: drawGame.id }),
+      ack(blackSocket, "game:join", { gameId: drawGame.id }),
+    ]);
+    const offered = await ack(whiteSocket, "game:draw:offer", {
+      gameId: drawGame.id, expectedVersion: drawGame.version,
+    });
+    assert.equal(offered.ok, true);
+    const accepted = await ack(blackSocket, "game:draw:accept", {
+      gameId: drawGame.id, expectedVersion: offered.game.version,
+    });
+    assert.equal(accepted.ok, true);
+    assert.equal(accepted.game.result.outcome, "draw");
+
+    const resignGame = await makeGame();
+    await Promise.all([
+      ack(whiteSocket, "game:join", { gameId: resignGame.id }),
+      ack(blackSocket, "game:join", { gameId: resignGame.id }),
+    ]);
+    const resigned = await ack(whiteSocket, "game:resign", {
+      gameId: resignGame.id, expectedVersion: resignGame.version,
+    });
+    assert.equal(resigned.ok, true);
+    assert.equal(resigned.game.result.winnerUserId, black.user.id);
+    assert.equal(resigned.game.result.reason, "resignation");
+  } finally {
+    for (const socket of clients) socket.disconnect();
+    await closeServerForTests();
+  }
+});
