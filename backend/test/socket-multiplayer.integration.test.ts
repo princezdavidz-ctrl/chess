@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { once } from "node:events";
 import { io as createClient, type Socket } from "socket.io-client";
 import type { AddressInfo } from "node:net";
 
