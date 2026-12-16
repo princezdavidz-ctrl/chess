@@ -184,7 +184,7 @@ test("authenticated Socket.IO players receive authoritative shared game state", 
     const { matchmaking } = await import("../src/server");
     assert.ok(matchmaking, "PostgreSQL-backed matchmaking must be enabled");
     const queueInput = { initialTimeMs: 300_000, incrementMs: 0 };
-    const duplicateQueueUser = await register("queueduplicate");
+    const duplicateQueueUser = await register("qdup");
     const duplicateQueueResults = await Promise.all([
       matchmaking.join(duplicateQueueUser.user.id, queueInput),
       matchmaking.join(duplicateQueueUser.user.id, { initialTimeMs: 600_000, incrementMs: 0 }),
