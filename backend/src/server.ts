@@ -612,7 +612,7 @@ io.on("connection", (socket) => {
 });
 
 // Export explicit test seams; production routes and authentication remain unchanged.
-export { server, io, games, auth, authPool };
+export { server, io, games, auth, authPool, matchmaking };
 
 export async function closeServerForTests(): Promise<void> {
   await new Promise<void>((resolve) => io.close(() => resolve()));
