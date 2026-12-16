@@ -8,7 +8,7 @@ const enabled = Boolean(process.env.DATABASE_URL && process.env.AUTH_ACCESS_SECR
 
 test("authenticated Socket.IO players receive authoritative shared game state", { skip: !enabled }, async () => {
   process.env.NODE_ENV = "test";
-  const { server, games, auth, closeServerForTests } = await import("../src/server");
+  const { server, games, auth, authPool, closeServerForTests } = await import("../src/server");
   assert.ok(auth, "PostgreSQL-backed authentication must be enabled");
   assert.ok("createGame" in games);
 
