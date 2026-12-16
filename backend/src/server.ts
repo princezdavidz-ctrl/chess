@@ -611,5 +611,10 @@ io.on("connection", (socket) => {
   });
 });
 
-server.listen(port, () => process.stdout.write(`Chess Underground API listening on ${port}
+// Export the transport for isolated protocol tests. Test imports must never bind a public port.
+export { server, io };
+
+if (process.env.NODE_ENV !== "test") {
+  server.listen(port, () => process.stdout.write(`Chess Underground API listening on ${port}
+}
 `));
