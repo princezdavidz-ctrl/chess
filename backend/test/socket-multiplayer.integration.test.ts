@@ -176,6 +176,41 @@ test("authenticated Socket.IO players receive authoritative shared game state", 
     assert.equal(floodResults.filter((result) => result.error?.code === "RATE_LIMITED").length, 1);
     assert.equal(floodResults.filter((result) => result.error?.code === "INVALID_GAME_ID").length, 40);
     floodSocket.disconnect();
+
+    // Two players entering quick-play concurrently must be paired exactly once.
+    const [queueA, queueB, queueCancel] = await Promise.all([
+      register("queuea"), register("queueb"), register("queuecancel"),
+    ]);
+    const { matchmaking } = await import("../src/server");
+    assert.ok(matchmaking, "PostgreSQL-backed matchmaking must be enabled");
+    const queueInput = { initialTimeMs: 300_000, incrementMs: 0 };
+    const paired = await Promise.all([
+      matchmaking.join(queueA.user.id, queueInput),
+      matchmaking.join(queueB.user.id, queueInput),
+    ]);
+    const statusA = await matchmaking.status(queueA.user.id);
+    const statusB = await matchmaking.status(queueB.user.id);
+    assert.equal(statusA.status, "matched");
+    assert.equal(statusB.status, "matched");
+    assert.equal(statusA.gameId, statusB.gameId);
+    assert.equal(paired.filter((result) => result.status === "matched").length, 1);
+    assert.equal(paired.filter((result) => result.status === "waiting").length, 1);
+
+    // Repeated join is idempotent while the matched game remains active.
+    const repeated = await matchmaking.join(queueA.user.id, queueInput);
+    assert.equal(repeated.status, "matched");
+    assert.equal(repeated.gameId, statusA.gameId);
+
+    // Cancellation is permitted only while waiting; a cancelled user can queue again.
+    const waiting = await matchmaking.join(queueCancel.user.id, queueInput);
+    assert.equal(waiting.status, "waiting");
+    assert.equal((await matchmaking.cancel(queueCancel.user.id)).status, "cancelled");
+    await assert.rejects(
+      () => matchmaking.cancel(queueCancel.user.id),
+      (error: any) => error.code === "QUEUE_NOT_CANCELLABLE",
+    );
+    const requeued = await matchmaking.join(queueCancel.user.id, queueInput);
+    assert.equal(requeued.status, "waiting");
   } finally {
     for (const socket of clients) socket.disconnect();
     await closeServerForTests();
