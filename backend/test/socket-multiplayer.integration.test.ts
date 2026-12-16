@@ -104,12 +104,32 @@ test("authenticated Socket.IO players receive authoritative shared game state", 
     assert.equal(persisted.version, game.version + 1);
     assert.equal(persisted.moves.length, 1);
 
+    // Two authenticated sessions for the same player race with one expected version.
+    const duplicateBlackSocket = await connect(black.accessToken);
+    const duplicateJoin = await ack(duplicateBlackSocket, "game:join", { gameId: game.id });
+    assert.equal(duplicateJoin.ok, true);
+    const racePayload = {
+      gameId: game.id, expectedVersion: persisted.version,
+      move: { from: "e7", to: "e5" },
+    };
+    const race = await Promise.all([
+      ack(blackSocket, "game:move", racePayload),
+      ack(duplicateBlackSocket, "game:move", racePayload),
+    ]);
+    assert.equal(race.filter((result) => result.ok).length, 1);
+    assert.equal(race.filter((result) => !result.ok && result.error?.code === "STALE_VERSION").length, 1);
+    duplicateBlackSocket.disconnect();
+
+    const afterRace = await games.getGame(game.id);
+    assert.equal(afterRace.version, persisted.version + 1);
+    assert.equal(afterRace.moves.length, 2, "concurrent duplicate moves must commit exactly once");
+
     blackSocket.disconnect();
     blackSocket = await connect(black.accessToken);
     const recovered = await ack(blackSocket, "game:join", { gameId: game.id });
     assert.equal(recovered.ok, true);
-    assert.equal(recovered.game.version, persisted.version);
-    assert.equal(recovered.game.moves.length, 1, "rejoining must not duplicate the committed move");
+    assert.equal(recovered.game.version, afterRace.version);
+    assert.equal(recovered.game.moves.length, 2, "rejoining must not duplicate committed moves");
 
     const drawGame = await makeGame();
     await Promise.all([
