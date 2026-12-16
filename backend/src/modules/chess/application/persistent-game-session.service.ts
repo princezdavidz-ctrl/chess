@@ -10,6 +10,8 @@ import { GameServiceError } from "./game-session.service";
 export class PersistentGameSessionService {
   constructor(private readonly repository: GameRepository) {}
 
+  async close(): Promise<void> { await this.repository.close?.(); }
+
   async createGame(input: CreateGameInput, now = Date.now()): Promise<GameSnapshot> {
     if (!input.whiteUserId || !input.blackUserId || input.whiteUserId === input.blackUserId) {
       throw new GameServiceError("INVALID_PLAYERS", "A game requires two different players.");
