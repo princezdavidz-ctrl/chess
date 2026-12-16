@@ -157,6 +157,15 @@ test("authenticated Socket.IO players receive authoritative shared game state", 
     assert.equal(resigned.ok, true);
     assert.equal(resigned.game.result.winnerUserId, black.user.id);
     assert.equal(resigned.game.result.reason, "resignation");
+
+    // The per-socket action budget must reject bursts before they reach game services.
+    const floodSocket = await connect(outsider.accessToken);
+    const floodResults = await Promise.all(Array.from({ length: 41 }, () =>
+      ack(floodSocket, "game:join", { gameId: "not-a-uuid" }),
+    ));
+    assert.equal(floodResults.filter((result) => result.error?.code === "RATE_LIMITED").length, 1);
+    assert.equal(floodResults.filter((result) => result.error?.code === "INVALID_GAME_ID").length, 40);
+    floodSocket.disconnect();
   } finally {
     for (const socket of clients) socket.disconnect();
     await closeServerForTests();
