@@ -44,9 +44,10 @@ test("authenticated Socket.IO players receive authoritative shared game state", 
       });
       return socket;
     };
-    const [whiteSocket, blackSocket, outsiderSocket] = await Promise.all([
+    const [whiteSocket, initialBlackSocket, outsiderSocket] = await Promise.all([
       connect(white.accessToken), connect(black.accessToken), connect(outsider.accessToken),
     ]);
+    let blackSocket = initialBlackSocket;
     const makeGame = () => games.createGame({
       whiteUserId: white.user.id, blackUserId: black.user.id,
       timeControl: { initialTimeMs: 120_000, incrementMs: 0 },
@@ -79,6 +80,11 @@ test("authenticated Socket.IO players receive authoritative shared game state", 
     const unauthorized = await ack(outsiderSocket, "game:join", { gameId: game.id });
     assert.equal(unauthorized.ok, false);
     assert.equal(unauthorized.error?.code, "NOT_A_PLAYER");
+    const unauthorizedMove = await ack(outsiderSocket, "game:move", {
+      gameId: game.id, expectedVersion: game.version, move: { from: "e2", to: "e4" },
+    });
+    assert.equal(unauthorizedMove.ok, false);
+    assert.equal(unauthorizedMove.error?.code, "GAME_ROOM_REQUIRED");
 
     const whiteBroadcast = waitForVersion(whiteSocket, game.version + 1);
     const blackBroadcast = waitForVersion(blackSocket, game.version + 1);
@@ -98,6 +104,13 @@ test("authenticated Socket.IO players receive authoritative shared game state", 
     const persisted = await games.getGame(game.id);
     assert.equal(persisted.version, game.version + 1);
     assert.equal(persisted.moves.length, 1);
+
+    blackSocket.disconnect();
+    blackSocket = await connect(black.accessToken);
+    const recovered = await ack(blackSocket, "game:join", { gameId: game.id });
+    assert.equal(recovered.ok, true);
+    assert.equal(recovered.game.version, persisted.version);
+    assert.equal(recovered.game.moves.length, 1, "rejoining must not duplicate the committed move");
 
     const drawGame = await makeGame();
     await Promise.all([
